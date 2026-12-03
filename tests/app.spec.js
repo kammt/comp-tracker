@@ -22,6 +22,8 @@ const test = base.extend({
 });
 
 // Ada (1) and Grace (2) are in heat 2 of the prelim, Alan (3) and Émilie (4) in heat 1.
+// In Strictly Novice, Grace, Rózsa (9) and Mary (6) follow under their leaders' bibs (3, 8, 5),
+// spelled slightly differently; Hedy Lamarr follows Charles (7) and has no bib at all.
 function card(page, name) {
   return page.locator('#results .participant').filter({ hasText: name });
 }
@@ -34,6 +36,8 @@ async function openEvent(page) {
 
 async function addByBib(page, bib) {
   await page.locator('#add-person-button').click();
+  // The dialog opens on the tab used last.
+  await page.getByRole('tab', { name: 'By bib' }).click();
   await page.locator('#person-query').fill(bib);
   await page.locator('#add-form').getByRole('button', { name: 'Add person' }).click();
 }
@@ -121,7 +125,8 @@ test('loads every competitor\'s name and adds one by name', async ({ page }) => 
   await page.locator('#add-person-button').click();
   await page.getByRole('tab', { name: 'By name' }).click();
   await page.getByRole('button', { name: 'Load competitor list' }).click();
-  await expect(page.locator('#roster-copy')).toContainText('4 competitors');
+  // Nine with a bib, and Hedy Lamarr, who only follows in couple competitions.
+  await expect(page.locator('#roster-copy')).toContainText('10 competitors');
 
   // Accents and case don't matter.
   await page.locator('#name-query').fill('emilie');
@@ -164,4 +169,253 @@ test('syncs SwingPoints favourites and adds those competing', async ({ page }) =
 
   await expect(card(page, 'Alan Turing')).toBeVisible();
   await expect(card(page, 'Émilie du Châtelet')).toBeVisible();
+});
+
+function competition(person, title) {
+  return person.locator('.competition').filter({ has: person.page().locator('.competition-title', { hasText: title }) });
+}
+
+test('finds the couple competitions followers dance under their leader\'s bib', async ({ page, setMock }) => {
+  await openEvent(page);
+  // Grace's own info only lists the Jack&Jill; the Strictly is found through Alan, her leader,
+  // although the couple list spells her "grace  hopper".
+  await addByBib(page, '2');
+  const grace = card(page, 'Grace Hopper');
+  await expect(grace.locator('.competition-title')).toHaveText(['Novice Jack&Jill', 'Strictly Novice']);
+  const graceStrictly = competition(grace, 'Strictly Novice');
+  await expect(graceStrictly.locator('.meta-line')).toHaveText('Follower · with Alan Turing');
+  await expect(graceStrictly.locator('.comp-progress')).toHaveText('prelimHeat 1');
+
+  // Accents ("Rozsa Peter") and punctuation ("Mary- Somerville") don't matter either.
+  await addByBib(page, '9');
+  await expect(competition(card(page, 'Rózsa Péter'), 'Strictly Novice').locator('.meta-line')).toHaveText('Follower · with John von Neumann');
+  await addByBib(page, '6');
+  await expect(competition(card(page, 'Mary Somerville'), 'Strictly Novice').locator('.meta-line')).toHaveText('Follower · with Tim Berners-Lee');
+
+  // Her heat list marks the couples of everyone watched, and scrolls to hers.
+  await graceStrictly.locator('.round-row', { hasText: 'prelim' }).click();
+  await expect(page.locator('#rounds-title')).toHaveText('Strictly Novice');
+  await expect(page.locator('#rounds-content .lineup-person.is-watched')).toHaveText(['3Alan Turing & grace hopper', '8John von Neumann & Rozsa Peter']);
+  await expect(page.locator('#rounds-content .is-focused')).toHaveText('3Alan Turing & grace hopper');
+  await page.locator('#rounds-back-button').click();
+
+  // Results are looked up under the leader's bib.
+  await setMock({ resultsReleased: true });
+  await refresh(page);
+  await expect(graceStrictly.locator('.round-row', { hasText: 'prelim' }).locator('.round-result')).toHaveText('CB · Σ2');
+  await expect(graceStrictly.locator('.comp-progress')).toHaveText('finalHeat 1');
+  await expect(competition(card(page, 'Rózsa Péter'), 'Strictly Novice').locator('.comp-progress .round-result')).toHaveText('Alt 1 · Σ1');
+
+  await page.locator('#show-results-button').click();
+  const results = page.locator('#results-list .participant').filter({ hasText: 'Grace Hopper' });
+  const strictly = competition(results, 'Strictly Novice');
+  await expect(strictly.locator('.meta-line')).toHaveText('Follower · with Alan Turing');
+  await expect(strictly.locator('.round-results', { hasText: 'prelim' }).locator('.judge-mark')).toHaveText(['ABYes', 'CDYes']);
+});
+
+test('watches a follower without a bib by name', async ({ page, setMock }) => {
+  await openEvent(page);
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await page.locator('#name-query').fill('hedy');
+  const suggestion = page.locator('#name-suggestions .suggestion');
+  await expect(suggestion).toHaveCount(1);
+  await expect(suggestion).toContainText('Hedy Lamarr');
+  await expect(suggestion.locator('.suggestion-bib')).toHaveText('No bib');
+  await suggestion.click();
+
+  const hedy = card(page, 'Hedy Lamarr');
+  await expect(hedy.locator('.bib')).toHaveText('No bib');
+  // The Routines heat list isn't public yet, so only the Strictly is found.
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice']);
+  await expect(hedy.locator('.meta-line')).toHaveText('Follower · with Charles Babbage');
+  await expect(hedy.locator('.comp-progress')).toHaveText('prelimHeat 2');
+
+  await setMock({ routinesListed: true });
+  await refresh(page);
+  await expect(hedy).toHaveClass(/is-changed/);
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Routines']);
+  await competition(hedy, 'Routines').locator('.round-row', { hasText: 'final' }).click();
+  await expect(page.locator('#rounds-content .lineup-person.is-watched')).toHaveText('7Charles Babbage & Hedy Lamarr');
+  await page.locator('#rounds-back-button').click();
+
+  // She is on the list by name, so the search shows her as added.
+  await page.locator('#add-person-button').click();
+  await page.locator('#name-query').fill('hedy');
+  await expect(suggestion.locator('.suggestion-tag')).toHaveText('On list');
+});
+
+test('switches a follower watched by name to their bib once they get one', async ({ page, setMock }) => {
+  await openEvent(page);
+  await addByBib(page, '2');
+  await expect(card(page, 'Grace Hopper')).toBeVisible();
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await page.locator('#name-query').fill('hedy');
+  await page.locator('#name-suggestions .suggestion').click();
+  const hedy = card(page, 'Hedy Lamarr');
+  await expect(hedy.locator('.bib')).toHaveText('No bib');
+  await hedy.locator('.participant-toggle').click();
+  await expect(hedy).toHaveClass(/is-collapsed/);
+
+  // While two people with a bib share her name, there's no telling which is her.
+  await setMock({ hedyRegistered: true, hedyNamesake: true });
+  await refresh(page);
+  await expect(hedy.locator('.bib')).toHaveText('No bib');
+
+  // With only her own registration left, the search finds her with a bib.
+  await setMock({ hedyNamesake: false });
+  await refresh(page);
+  await expect(page.locator('#status-line')).toContainText('Hedy Lamarr got bib 10');
+  await expect(hedy).toHaveCount(1);
+  await expect(hedy.locator('.bib')).toHaveText('Bib 10');
+  await expect(hedy).toHaveClass(/is-changed/);
+  // Her own entry gives the Jack&Jill; the Strictly still comes through Charles, her leader.
+  await expect(hedy.locator('.competition-title')).toHaveText(['Novice Jack&Jill', 'Strictly Novice']);
+  await expect(hedy.locator('.comp-row .meta-line')).toHaveText(['Follower', 'Follower · with Charles Babbage']);
+  // She keeps her place on the list and stays folded.
+  await expect(page.locator('#results .participant-name')).toHaveText(['Grace Hopper', 'Hedy Lamarr']);
+  await expect(hedy).toHaveClass(/is-collapsed/);
+
+  // The competitor list loaded before now lists her bib, and as already watched.
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.locator('#name-query').fill('hedy');
+  await expect(page.locator('#name-suggestions .suggestion-bib')).toHaveText('#10');
+  await expect(page.locator('#name-suggestions .suggestion-tag')).toHaveText('On list');
+});
+
+async function addByName(page, query) {
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  if (await page.getByRole('button', { name: 'Load competitor list' }).isVisible()) {
+    await page.getByRole('button', { name: 'Load competitor list' }).click();
+  }
+  await page.locator('#name-query').fill(query);
+  await page.locator('#name-suggestions .suggestion').first().click();
+}
+
+test('keeps couple competitions found before when their list can\'t be read', async ({ page, setMock }) => {
+  await setMock({ routinesListed: true });
+  await openEvent(page);
+  await addByName(page, 'hedy');
+  const hedy = card(page, 'Hedy Lamarr');
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Routines']);
+
+  // A failed request keeps what was found, in the same order, without marking her changed.
+  await setMock({ routinesBroken: true });
+  await refresh(page);
+  await expect(page.locator('#status-banner')).toContainText('could not be checked');
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Routines']);
+  await expect(hedy).not.toHaveClass(/is-changed/);
+
+  // So does a list that goes private again.
+  await setMock({ routinesBroken: false, routinesListed: false });
+  await refresh(page);
+  await expect(page.locator('#status-line')).toContainText('no changes');
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Routines']);
+});
+
+test('gives a follower their own result when their leader dances twice', async ({ page, setMock }) => {
+  // Charles dances the Strictly final with Lise Meitner (1st) and with Hedy (3rd).
+  await setMock({ resultsReleased: true, strictlyFinalScored: true });
+  await openEvent(page);
+  await addByName(page, 'hedy');
+  const hedy = competition(card(page, 'Hedy Lamarr'), 'Strictly Novice');
+  await expect(hedy.locator('.comp-progress')).toHaveText('final3rd of 3');
+  await addByBib(page, '2');
+  await expect(competition(card(page, 'Grace Hopper'), 'Strictly Novice').locator('.comp-progress')).toHaveText('final2nd of 3');
+
+  await page.locator('#show-results-button').click();
+  const results = page.locator('#results-list .participant').filter({ hasText: 'Hedy Lamarr' });
+  await expect(competition(results, 'Strictly Novice').locator('.placement')).toHaveText('3rdof 3');
+});
+
+test('keeps a follower out of the rounds only their leader\'s other couple made', async ({ page, setMock }) => {
+  // Charles dances the Strictly prelim with Hedy (heat 2) and with Lise (heat 1).
+  await setMock({ charlesTwiceInPrelim: true });
+  await openEvent(page);
+  await addByName(page, 'hedy');
+  const hedy = competition(card(page, 'Hedy Lamarr'), 'Strictly Novice');
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Not out yet']);
+
+  // Only Charles and Lise make the final.
+  await setMock({ resultsReleased: true });
+  await refresh(page);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+
+  // The final's results have Charles only with Lise, who won it.
+  await setMock({ strictlyFinalScored: true });
+  await refresh(page);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  await expect(hedy.locator('.comp-progress')).not.toContainText('1st');
+  await page.locator('#show-results-button').click();
+  const results = page.locator('#results-list .participant').filter({ hasText: 'Hedy Lamarr' });
+  await expect(competition(results, 'Strictly Novice').locator('.placement')).toHaveCount(0);
+});
+
+test('keeps what it knew of a follower whose leader dances twice when a list can\'t be read', async ({ page, setMock }) => {
+  await setMock({ charlesTwiceInPrelim: true, resultsReleased: true });
+  await openEvent(page);
+  await addByName(page, 'hedy');
+  const card_ = card(page, 'Hedy Lamarr');
+  const hedy = competition(card_, 'Strictly Novice');
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  // Lise, Charles's other partner, is watched too; their rounds are read once for both.
+  await addByName(page, 'lise');
+  await expect(competition(card(page, 'Lise Meitner'), 'Strictly Novice').locator('.round-row-detail')).toHaveText(['Heat 1', 'Heat 1']);
+  await refresh(page);
+
+  const requests = [];
+  page.on('request', (request) => { if (request.url().includes('/api/')) requests.push(new URL(request.url()).pathname.split('/').pop() + new URL(request.url()).search); });
+  await setMock({ strictlyFinalBroken: true });
+  await refresh(page);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  await expect(card_).not.toHaveClass(/is-changed/);
+  await expect(page.locator('#status-banner')).toContainText('could not be checked');
+  expect(requests.filter((request) => request === 'round.marshlist.json?round=202')).toHaveLength(1);
+  expect(requests.filter((request) => request === 'round.result.json?round=201')).toHaveLength(1);
+});
+
+test('finds a couple that first dances in a later round', async ({ page, setMock }) => {
+  // Charles and Lise only dance the Strictly final; Charles also dances it with Hedy.
+  await setMock({ resultsReleased: true });
+  await openEvent(page);
+  await addByName(page, 'lise');
+  const lise = competition(card(page, 'Lise Meitner'), 'Strictly Novice');
+  await expect(lise.locator('.meta-line')).toHaveText('Follower · with Charles Babbage');
+  await expect(lise.locator('.round-row-detail')).toHaveText(['Out', 'Heat 1']);
+
+  await setMock({ strictlyFinalScored: true });
+  await refresh(page);
+  await expect(lise.locator('.comp-progress')).toHaveText('final1st of 3');
+});
+
+test('stays gentle on scoring.dance when refreshing', async ({ page }) => {
+  await openEvent(page);
+  await addByBib(page, '1');
+  await expect(card(page, 'Ada Lovelace')).toBeVisible();
+  await refresh(page);
+  const requests = [];
+  page.on('request', (request) => { if (request.url().includes('/api/')) requests.push(new URL(request.url()).pathname.split('/').pop()); });
+  await refresh(page);
+  // The Jack&Jill prelim is known to be a Jack&Jill, so it isn't read again. The Strictly's
+  // heat list is (its couples may still change), as is the Routines list, still private.
+  expect(requests.sort()).toEqual(['participant.info.json', 'round.marshlist.json', 'round.marshlist.json', 'rounds.list.json']);
+});
+
+test('finds a couple competition added during the event', async ({ page, setMock }) => {
+  await openEvent(page);
+  await addByName(page, 'hedy');
+  const hedy = card(page, 'Hedy Lamarr');
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice']);
+
+  await setMock({ advancedAdded: true });
+  await refresh(page);
+  await expect(hedy).toHaveClass(/is-changed/);
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Strictly Advanced']);
+  await expect(competition(hedy, 'Strictly Advanced').locator('.meta-line')).toHaveText('Follower · with Tim Berners-Lee');
+  await expect(competition(hedy, 'Strictly Advanced').locator('.comp-progress')).toHaveText('prelimHeat 1');
 });

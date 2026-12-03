@@ -1,4 +1,4 @@
-const CACHE = 'comptracker-v35';
+const CACHE = 'comptracker-v36';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

@@ -216,12 +216,38 @@ async function apiGet(method, params) {
 const API_PARTICIPANT_NOT_FOUND = 95;
 const ROLE_NAMES = { L: 'Leader', F: 'Follower' };
 
+// In couple competitions (Strictly, routines) the couple dances under the leader's bib, and the
+// follower's own participant info leaves those competitions out. Followers who dance nothing
+// else have no bib at all, so they are watched by name: their watch list entry is "name:<name>".
+const NAME_QUERY_PREFIX = 'name:';
+
+function nameQuery(name) {
+  return `${NAME_QUERY_PREFIX}${cleanName(name)}`;
+}
+
+function queryName(query) {
+  return String(query).startsWith(NAME_QUERY_PREFIX) ? String(query).slice(NAME_QUERY_PREFIX.length) : '';
+}
+
+function bibLabel(query) {
+  return queryName(query) ? 'No bib' : `Bib ${query}`;
+}
+
+// Couple lists can spell a follower's name differently from their own registration (accents,
+// case, "Mai- Linh" for "Mai Linh"), so names are compared without any of those.
+function personKey(name) {
+  return searchKey(cleanName(name)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 // Every round of the event, in running order. Round names are "<competition> <round>".
 function fetchEventRounds(eventId) {
   return apiGet('rounds.list', { event: eventId }).then((rounds) => rounds || []);
 }
 
-async function fetchParticipant(eventId, query, eventRounds) {
+// `infos`, if given, collects the raw participant info by bib (couple lookups reuse it).
+async function fetchParticipant(eventId, query, eventRounds, infos = null) {
+  // Without a bib there is nothing to look up; their couple competitions are added later.
+  if (queryName(query)) return { query, name: queryName(query), competitions: [] };
   let info;
   try {
     info = await apiGet('participant.info', { event: eventId, bib: query });
@@ -229,6 +255,7 @@ async function fetchParticipant(eventId, query, eventRounds) {
     if (error.code === API_PARTICIPANT_NOT_FOUND) throw new Error(`Bib number ${query} does not exist in event ${eventId}.`);
     throw error;
   }
+  infos?.set(String(query), info);
   const competitions = (info.competitions || []).map((competition) => ({
     title: competition.name,
     role: ROLE_NAMES[competition.role] || competition.role || '',
@@ -304,10 +331,17 @@ async function fetchRoundResults(roundId) {
   return { id: String(roundId), kind, tables };
 }
 
-function findPersonResult(page, participant) {
-  const bib = participant.query;
+// `follower`: in a couple competition, the name the person dances under with the leader whose
+// bib this is. Their row is the leader's row with that name, or else (as results may spell it
+// differently) the leader's row, unless `shared`: a leader who dances twice has a row per
+// partner, and a row with someone else is their other couple's result.
+function findPersonResult(page, bib, follower = '', shared = false) {
+  const asFollower = Boolean(follower);
   for (const table of page.tables) {
-    const row = table.rows.find((candidate) => candidate.bib === bib || candidate.partnerBib === bib);
+    const rows = table.rows.filter((candidate) => candidate.bib === bib || candidate.partnerBib === bib);
+    const row = asFollower
+      ? rows.find((candidate) => candidate.bib === bib && personKey(candidate.partnerName) === personKey(follower)) || (!shared && rows.find((candidate) => candidate.bib === bib))
+      : rows[0];
     if (!row) continue;
     return {
       kind: page.kind,
@@ -315,7 +349,7 @@ function findPersonResult(page, participant) {
       placement: row.placement,
       fieldSize: table.rows.length,
       state: row.state,
-      partner: row.bib === bib ? row.partnerName : row.name,
+      partner: row.bib === bib && !asFollower ? row.partnerName : row.name,
       judges: table.judges.map((judge, index) => ({ ...judge, score: row.scores[index]?.value || '', tiebreak: Boolean(row.scores[index]?.tiebreak) })),
     };
   }
@@ -333,10 +367,11 @@ function cleanName(name) {
 // list position pairs them up. In Jack&Jill rounds the two lists are independent.
 async function fetchMarshalList(roundId) {
   let list;
+  const notListed = (message) => Object.assign(new Error(message), { notListed: true });
   try {
     list = await apiGet('round.marshlist', { round: roundId });
   } catch (error) {
-    if (error.code === API_LIST_NOT_PUBLIC) throw new Error('The heat lists for this round are not public yet.');
+    if (error.code === API_LIST_NOT_PUBLIC) throw notListed('The heat lists for this round are not public yet.');
     throw error;
   }
   const person = (entry) => ({
@@ -350,7 +385,7 @@ async function fetchMarshalList(roundId) {
     .map(([key, heat]) => ({ number: Number(heat?.heat ?? key), leaders: (heat?.leader || []).map(person), followers: (heat?.follower || []).map(person) }))
     .filter((heat) => heat.leaders.length || heat.followers.length)
     .sort((a, b) => a.number - b.number);
-  if (!heats.length) throw new Error('The heat lists for this round are empty.');
+  if (!heats.length) throw notListed('The heat lists for this round are empty.');
   const couples = heats.every((heat) => heat.followers.length === heat.leaders.length && heat.followers.every((follower) => !follower.bib));
   return { id: String(roundId), heats, couples };
 }
@@ -403,18 +438,246 @@ async function fetchLiveEvents() {
 }
 
 // Fetches each published round the watched people danced in once, however many of them were in it.
-async function fetchResultPages(eventRounds, participants) {
-  const pages = new Map();
+async function fetchResultPages(eventRounds, participants, fetched = new Map()) {
+  const pages = new Map(fetched);
   const published = new Set(eventRounds.filter((round) => round.results_published).map((round) => String(round.id)));
   const roundIds = [...new Set(participants.flatMap((participant) => participant.competitions.flatMap((competition) => competition.rounds
     .filter((round) => round.status === 'in' && published.has(round.id))
-    .map((round) => round.id))))];
+    .map((round) => round.id))))].filter((id) => !pages.has(id));
   const settled = await Promise.allSettled(roundIds.map(fetchRoundResults));
   settled.forEach((item, index) => { if (item.status === 'fulfilled') pages.set(roundIds[index], item.value); });
   return { pages, failed: settled.filter((item) => item.status === 'rejected').length };
 }
 
+// ---- Couple competitions: finding followers, who dance under their leader's bib ----
+
+// A list is only taken as Jack&Jill when followers carry bibs, and as couples when none of them
+// do. Anything else (no followers listed yet) is left unknown and read again next time.
+function couplesFromHeats(list) {
+  const followers = list.heats.flatMap((heat) => heat.followers);
+  if (followers.some((follower) => follower.bib)) return { kind: 'solo' };
+  if (!followers.length) return null;
+  const couples = list.heats.flatMap((heat) => heat.leaders.map((leader, index) => ({ bib: leader.bib, leader: leader.name, follower: heat.followers[index]?.name || '' })));
+  return { kind: 'couples', settled: false, couples };
+}
+
+// Couple results are one list whose rows pair a bib with a partner who has none; Jack&Jill
+// prelims have two lists and Jack&Jill finals give both partners a bib.
+function couplesFromResults(page) {
+  const rows = page.tables.flatMap((table) => table.rows);
+  // Published results are final, so a list without any partners (a solo format) is settled too.
+  if (page.tables.length > 1 || rows.some((row) => row.partnerBib) || (rows.length && !rows.some((row) => row.partnerName))) return { kind: 'solo' };
+  if (!rows.length || !rows.every((row) => row.partnerName)) return null;
+  return { kind: 'couples', settled: true, couples: rows.map((row) => ({ bib: row.bib, leader: cleanName(row.name), follower: cleanName(row.partnerName) })) };
+}
+
+// Who dances with whom, per competition. Its first round with public lists tells whether it is
+// a couple competition at all; for couple competitions every listed round is read, as a couple
+// can join later (say, seeded into the final). Gives a Map of competition → { kind: 'solo' } |
+// { kind: 'couples', couples }, either with `failed` when some round could not be read this time
+// (its couples then come from the cache, if any), the cache to keep (by round), and the results
+// pages and heat list requests it made. A round's kind never changes and published results are final,
+// so only couple heat lists are read again later.
+async function fetchCoupleLists(eventRounds, cache) {
+  const competitionRoundLists = new Map();
+  eventRounds.forEach((round) => {
+    if (!(Number(round.heats) > 0 || round.results_published)) return;
+    const { competition } = roundCompetition(cleanName(round.name));
+    if (!competitionRoundLists.has(competition)) competitionRoundLists.set(competition, []);
+    competitionRoundLists.get(competition).push(round);
+  });
+  const nextCache = {};
+  const pages = new Map();
+  const heatLists = new Map();
+  const readRound = async (round) => {
+    const id = String(round.id);
+    const cached = cache?.[id];
+    if (cached && (cached.kind === 'solo' || cached.settled)) {
+      nextCache[id] = cached;
+      return cached;
+    }
+    try {
+      let entry;
+      if (round.results_published) {
+        const page = await fetchRoundResults(id);
+        pages.set(id, page);
+        entry = couplesFromResults(page);
+      } else {
+        // Kept as the request, so one that failed isn't made again this refresh.
+        const request = fetchMarshalList(id);
+        heatLists.set(id, request);
+        request.catch(() => {});
+        entry = couplesFromHeats(await request);
+      }
+      if (entry) nextCache[id] = entry;
+      else if (cached) nextCache[id] = cached;
+      return entry || cached || null;
+    } catch (error) {
+      if (cached) nextCache[id] = cached;
+      // A list that is not public (yet, or any more) is no failure; the couples known stay.
+      if (error.notListed) return cached || null;
+      return { ...(cached || {}), failed: true };
+    }
+  };
+  const entries = await Promise.all([...competitionRoundLists].map(async ([competition, rounds]) => {
+    const first = await readRound(rounds[0]);
+    if (first?.kind !== 'couples') return [competition, first];
+    const read = [first, ...(await Promise.all(rounds.slice(1).map(readRound)))].filter(Boolean);
+    const seen = new Set();
+    const couples = read.flatMap((entry) => entry.couples || []).filter((couple) => {
+      const coupleKey = `${couple.bib}|${personKey(couple.follower)}`;
+      return !seen.has(coupleKey) && seen.add(coupleKey);
+    });
+    return [competition, { kind: 'couples', couples, ...(read.some((entry) => entry.failed) ? { failed: true } : {}) }];
+  }));
+  return { lists: new Map(entries.filter(([, entry]) => entry)), cache: nextCache, pages, heatLists };
+}
+
+// The leader's rounds are the follower's, unless the leader dances the competition with someone
+// else too: then each round they made is checked for this couple (its results, or else its heat
+// list, which also gives the couple's own heat). `read(kind, roundId)` fetches a round's
+// 'results' or heat 'list' once per refresh. A round that can't be read keeps what was found
+// for it last time (`previous`), and `failed` says so.
+async function followerRounds(rounds, couple, eventRounds, read, previous = []) {
+  const key = personKey(couple.follower);
+  const published = new Set(eventRounds.filter((round) => round.results_published).map((round) => String(round.id)));
+  const heatIn = (list) => list.heats.find((item) => item.leaders.some((leader, index) => leader.bib === couple.bib && personKey(item.followers[index]?.name) === key));
+  const oneHeat = (round) => (round.heat.split(' ').length > 1 ? '' : round.heat);
+  let failed = false;
+  const checked = await Promise.all(rounds.map(async (round) => {
+    if (round.status !== 'in') return round;
+    const before = previous.find((item) => item.id === round.id);
+    try {
+      if (published.has(round.id)) {
+        // attachResults marks the round out if the couple isn't in its results.
+        await read('results', round.id);
+        if (oneHeat(round)) return round;
+        // Which of the leader's heats was theirs: as found before, or from the heat list.
+        if (before?.status === 'in' && before.heat) return { ...round, heat: before.heat };
+        const heat = await read('list', round.id).then(heatIn, () => null);
+        return { ...round, heat: heat ? `heat${heat.number}` : '' };
+      }
+      const heat = heatIn(await read('list', round.id));
+      return heat ? { ...round, heat: `heat${heat.number}` } : { ...round, status: 'out', heat: '' };
+    } catch (error) {
+      if (!error.notListed) failed = true;
+      return before ? { ...round, status: before.status, heat: before.heat } : { ...round, heat: oneHeat(round) };
+    }
+  }));
+  return { rounds: checked, failed };
+}
+
+// Adds the couple competitions each person follows in, read from their leader's participant
+// info (rounds made, heats). `lists` is null when the round list could not be loaded; then,
+// as for competitions whose couples could not be read, what was found before is kept.
+// `infos` holds participant info already fetched this refresh, by bib, so watched leaders
+// aren't fetched twice; `pages` the results pages already fetched and `heatLists` the heat list
+// requests already made, by round.
+async function addCoupleCompetitions(eventId, eventRounds, lists, participants, previousResults, { infos = new Map(), pages = new Map(), heatLists = new Map() } = {}) {
+  const wanted = participants.map((participant) => {
+    if (!lists) return [];
+    const key = personKey(participant.name);
+    const own = new Set(participant.competitions.map((competition) => competition.title));
+    return [...lists].flatMap(([title, entry]) => (entry.kind === 'couples' && !own.has(title)
+      ? entry.couples.filter((couple) => couple.bib && personKey(couple.follower) === key)
+        .map((couple) => ({ title, couple, shared: entry.couples.filter((other) => other.bib === couple.bib).length > 1 }))
+      : []));
+  });
+  const leaderBibs = [...new Set(wanted.flat().map(({ couple }) => couple.bib))].filter((bib) => !infos.has(bib));
+  const settled = await Promise.allSettled(leaderBibs.map((bib) => apiGet('participant.info', { event: eventId, bib })));
+  const leaders = new Map([...infos, ...leaderBibs.map((bib, index) => [bib, settled[index].status === 'fulfilled' ? settled[index].value : null])]);
+  const failed = settled.some((item) => item.status === 'rejected') || [...(lists?.values() || [])].some((entry) => entry.failed);
+  // Couple competitions follow the event's running order, so a refresh that keeps an old
+  // entry for one of them doesn't reorder (and so "change") the card.
+  const order = new Map();
+  eventRounds.forEach((round, index) => {
+    const { competition } = roundCompetition(cleanName(round.name));
+    if (!order.has(competition)) order.set(competition, index);
+  });
+  const position = (competition) => order.get(competition.title) ?? Infinity;
+  // Rounds read for followers whose leader dances twice, shared between followers.
+  const reads = new Map([...heatLists].map(([id, request]) => [`list:${id}`, request]));
+  const read = (kind, id) => {
+    const readKey = `${kind}:${id}`;
+    if (!reads.has(readKey)) {
+      reads.set(readKey, kind === 'list' ? fetchMarshalList(id)
+        : pages.has(id) ? Promise.resolve(pages.get(id)) : fetchRoundResults(id).then((page) => pages.set(id, page).get(id)));
+    }
+    return reads.get(readKey);
+  };
+  let roundsFailed = false;
+  const enriched = await Promise.all(participants.map(async (participant, index) => {
+    const previous = (previousResults.find((result) => result.query === participant.query)?.competitions || []).filter((competition) => competition.coupleBib);
+    const found = (await Promise.all(wanted[index].map(async ({ title, couple, shared }) => {
+      const info = leaders.get(couple.bib);
+      const competition = info?.competitions?.find((item) => cleanName(item.name) === title);
+      if (!info) return previous.find((item) => item.title === title && item.coupleBib === couple.bib) || null;
+      if (!competition) return null;
+      let rounds = competitionRounds(competition, eventRounds);
+      if (shared) {
+        const checked = await followerRounds(rounds, couple, eventRounds, read, previous.find((item) => item.title === title && item.coupleBib === couple.bib)?.rounds);
+        rounds = checked.rounds;
+        roundsFailed = roundsFailed || checked.failed;
+      }
+      return {
+        title, role: ROLE_NAMES.F, partner: cleanName(info.name) || couple.leader, coupleBib: couple.bib, coupleFollower: couple.follower,
+        // The leader's results rows then belong to different couples.
+        ...(shared ? { coupleShared: true } : {}),
+        rounds,
+      };
+    }))).filter(Boolean);
+    const kept = previous.filter((competition) => (!lists || lists.get(competition.title)?.failed) && !found.some((item) => item.title === competition.title));
+    const couples = [...kept, ...found].sort((a, b) => position(a) - position(b));
+    return { ...participant, competitions: [...participant.competitions, ...couples] };
+  }));
+  return { participants: enriched, failed: failed || roundsFailed };
+}
+
 const ROSTER_SEARCH_LIMIT = 100;
+
+// People watched by name who have since got a bib (say, they entered a Jack&Jill), as a Map of
+// name entry → bib. The search only knows people with a bib, ignores accents and case and
+// matches part of a name, so it is given the name's longest word and the full names are
+// compared here. A name that two people with a bib share stays a name entry.
+async function findNewBibs(eventId, queries) {
+  const named = queries.filter(queryName);
+  const settled = await Promise.allSettled(named.map((query) => {
+    const words = cleanName(queryName(query)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const longest = words.reduce((best, word) => (word.length > best.length ? word : best), '');
+    return apiGet('participant.search', { event: eventId, q: longest, limit: ROSTER_SEARCH_LIMIT });
+  }));
+  const found = new Map();
+  settled.forEach((item, index) => {
+    if (item.status !== 'fulfilled') return;
+    const key = personKey(queryName(named[index]));
+    const bibs = new Set((item.value?.results || [])
+      .filter((person) => person.bib !== null && person.bib !== undefined && String(person.bib) !== '' && personKey(person.name) === key)
+      .map((person) => String(person.bib)));
+    if (bibs.size === 1) found.set(named[index], [...bibs][0]);
+  });
+  return found;
+}
+
+// Moves a watch list entry to a new key wherever the watch list is kept, so the person keeps
+// their place, folded state and cached results. If `to` is watched already, `from` just goes.
+function renameWatched(current, from, to) {
+  // A person watched under both keeps the place of the entry that stays.
+  const rename = (list) => list && (list.includes(to) ? list.filter((query) => query !== from) : list.map((query) => (query === from ? to : query)));
+  current.watchList = rename(current.watchList);
+  current.collapsed = rename(current.collapsed);
+  current.customOrder = rename(current.customOrder);
+  // The competitor list loaded earlier still has them without a bib.
+  const name = queryName(from);
+  if (name && current.roster) {
+    const people = current.roster.people.filter((person) => person.bib || personKey(person.name) !== personKey(name));
+    if (!people.some((person) => person.bib === to)) people.push({ bib: to, name });
+    current.roster = { ...current.roster, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
+  }
+  const results = current.results || [];
+  current.results = results.some((result) => result.query === to)
+    ? results.filter((result) => result.query !== from)
+    : results.map((result) => (result.query === from ? { ...result, query: to } : result));
+}
 
 // Builds the list of everyone competing, for searching by name. The API has no "list all"
 // call: its participant search matches everyone with `q=%` but returns at most 100 people,
@@ -432,16 +695,24 @@ async function fetchRoster(eventId) {
     const cleanName = String(name || '').replace(/\s+/g, ' ').trim();
     if (key && cleanName && !people.has(key)) people.set(key, cleanName);
   };
+  // Followers in couple competitions have no bib there; those with none anywhere are added by name.
+  const withoutBib = [];
   lists.filter((item) => item.status === 'fulfilled').forEach((item) => Object.values(item.value?.heats || {})
-    .forEach((heat) => ['leader', 'follower'].forEach((role) => (heat?.[role] || []).forEach((person) => add(person.bib, person.name)))));
+    .forEach((heat) => ['leader', 'follower'].forEach((role) => (heat?.[role] || []).forEach((person) => {
+      if (person.bib === null || person.bib === undefined || person.bib === '') withoutBib.push(person.name);
+      else add(person.bib, person.name);
+    }))));
   const searchResults = search.status === 'fulfilled' ? search.value?.results || [] : [];
   searchResults.forEach((person) => add(person.bib, person.name));
+  const known = new Set([...people.values()].map(personKey));
+  const nameOnly = new Map();
+  withoutBib.map(cleanName).filter((name) => name && !known.has(personKey(name))).forEach((name) => { if (!nameOnly.has(personKey(name))) nameOnly.set(personKey(name), name); });
   const listsLoaded = lists.some((item) => item.status === 'fulfilled');
   if (!listsLoaded && search.status === 'rejected') throw search.reason;
   return {
     eventId: String(eventId),
     fetchedAt: new Date().toISOString(),
-    people: [...people].map(([bib, name]) => ({ bib, name })).sort((a, b) => a.name.localeCompare(b.name)),
+    people: [...[...people].map(([bib, name]) => ({ bib, name })), ...[...nameOnly.values()].map((name) => ({ bib: '', name }))].sort((a, b) => a.name.localeCompare(b.name)),
     // Without any public start list only the search's first 100 people are known.
     partial: !listsLoaded && searchResults.length >= ROSTER_SEARCH_LIMIT,
   };
@@ -450,13 +721,16 @@ async function fetchRoster(eventId) {
 // Rounds whose results page could not be loaded this time keep the result cached last time.
 function attachResults(participant, pages, previous) {
   const competitions = participant.competitions.map((competition) => {
-    const previousCompetition = previous?.competitions?.find((item) => item.title === competition.title);
+    const previousCompetition = previous?.competitions?.find((item) => item.title === competition.title && item.coupleBib === competition.coupleBib);
     return {
       ...competition,
       rounds: competition.rounds.map((round) => {
         const previousResult = previousCompetition?.rounds?.find((item) => item.name === round.name)?.result || null;
         const page = round.status === 'in' && round.id ? pages?.get(round.id) : null;
-        return { ...round, result: page ? findPersonResult(page, participant) : previousResult };
+        const result = page ? findPersonResult(page, competition.coupleBib || participant.query, competition.coupleBib ? competition.coupleFollower || participant.name : '', Boolean(competition.coupleShared)) : previousResult;
+        // The leader made this round, but with their other partner.
+        if (competition.coupleBib && page && result.notFound) return { ...round, status: 'out', heat: '', result: null };
+        return { ...round, result };
       }),
     };
   });
@@ -514,22 +788,79 @@ async function runRefresh() {
     setStatus('Add a person to start tracking their results.');
     return;
   }
+  setRefreshing(true);
+  // Without the round list people still load, just without the rounds they are out of.
+  const roundsRequest = fetchEventRounds(current.eventId).catch(() => null);
+  const switched = [];
+  if (current.watchList.some(queryName)) {
+    setStatus('Checking for new bibs…');
+    const newBibs = await findNewBibs(current.eventId, current.watchList).catch(() => new Map());
+    if (state !== current) {
+      setRefreshing(false);
+      return;
+    }
+    newBibs.forEach((bib, query) => {
+      if (!current.watchList.includes(query)) return;
+      renameWatched(current, query, bib);
+      if (pendingRemoval === query) pendingRemoval = bib;
+      // An open reorder sheet saves its items' keys on the next move.
+      [...elements.reorderList.children].forEach((item) => {
+        if (item.dataset.query !== query) return;
+        if ([...elements.reorderList.children].some((other) => other.dataset.query === bib)) item.remove();
+        else {
+          item.dataset.query = bib;
+          item.querySelector('.reorder-name small').textContent = bibLabel(bib);
+        }
+      });
+      numberReorderItems();
+      switched.push(`${queryName(query)} got bib ${bib}`);
+    });
+    if (switched.length) {
+      saveState();
+      renderAll();
+    }
+  }
   // Snapshot the list: the user can add or remove people while requests are in flight.
   const watchList = [...current.watchList];
-  setRefreshing(true);
   setStatus(`Refreshing ${watchList.length} ${watchList.length === 1 ? 'person' : 'people'}…`);
   try {
-    // Without the round list people still load, just without the rounds they are out of.
-    const eventRounds = await fetchEventRounds(current.eventId).catch(() => null);
-    const settled = await Promise.allSettled(watchList.map((query) => fetchParticipant(current.eventId, query, eventRounds || [])));
-    const loaded = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
+    const eventRounds = await roundsRequest;
+    const infos = new Map();
+    const settled = await Promise.allSettled(watchList.map((query) => fetchParticipant(current.eventId, query, eventRounds || [], infos)));
+    const previousResults = current.results || [];
+    let loaded = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
+    // Without the round list no couple list is read, so people watched by name weren't looked for.
+    let couplesFailed = !eventRounds?.length && watchList.some(queryName);
+    let coupleCache = current.coupleLists;
+    let couplePages = new Map();
+    let coupleHeatLists = new Map();
+    if (loaded.length) {
+      setStatus('Checking couple competitions…');
+      let couples = null;
+      try {
+        // An empty round list (a glitch, as the people loaded do have rounds) would drop every couple competition.
+        couples = eventRounds?.length ? await fetchCoupleLists(eventRounds, current.coupleLists) : null;
+      } catch (error) {
+        couplesFailed = true;
+      }
+      if (couples) {
+        coupleCache = couples.cache;
+        couplePages = couples.pages;
+        coupleHeatLists = couples.heatLists;
+      }
+      // Without the couple lists, the couple competitions found before are kept as they were.
+      const added = await addCoupleCompetitions(current.eventId, eventRounds || [], couples?.lists || null, loaded, previousResults, { infos, pages: couplePages, heatLists: coupleHeatLists });
+      loaded = added.participants;
+      couplesFailed = couplesFailed || added.failed;
+    }
+    const loadedByQuery = new Map(loaded.map((participant) => [participant.query, participant]));
     const resultsAvailable = eventRounds ? eventRounds.some((round) => round.results_published) : Boolean(current.resultsAvailable);
     let resultPages = null;
     let resultsFailed = resultsAvailable && !eventRounds;
     if (resultsAvailable && eventRounds && loaded.length) {
       setStatus('Loading results…');
       try {
-        const fetched = await fetchResultPages(eventRounds, loaded);
+        const fetched = await fetchResultPages(eventRounds, loaded, couplePages);
         resultPages = fetched.pages;
         resultsFailed = fetched.failed > 0;
       } catch (error) {
@@ -538,14 +869,13 @@ async function runRefresh() {
     }
     // The event was reset (or replaced) while we were waiting; drop these results.
     if (state !== current) return;
-    const previousResults = current.results || [];
     const fetchedAt = new Date().toISOString();
     let changedCount = 0;
     const results = settled.map((item, index) => {
       const query = watchList[index];
       const oldResult = previousResults.find((result) => result.query === query);
       if (item.status === 'fulfilled') {
-        const participant = attachResults(item.value, resultPages, oldResult);
+        const participant = attachResults(loadedByQuery.get(query) || item.value, resultPages, oldResult);
         const changed = Boolean(oldResult && !oldResult.neverLoaded && !sameParticipant(oldResult, participant));
         if (changed) changedCount += 1;
         // When this person's info last changed, for the "Most recent changes" order.
@@ -558,6 +888,7 @@ async function runRefresh() {
     current.results = results;
     current.changedCount = changedCount;
     current.resultsAvailable = resultsAvailable;
+    current.coupleLists = coupleCache;
     if (eventRounds) {
       current.rounds = eventRounds.map(slimRound);
       current.roundsFetchedAt = new Date().toISOString();
@@ -566,11 +897,13 @@ async function runRefresh() {
     saveState();
     renderAll();
     const failed = settled.filter((item) => item.status === 'rejected').length;
-    const resultsNote = resultsFailed ? ' Some competition results could not be loaded; cached results are shown where available.' : '';
-    if (failed || resultsFailed) {
+    let resultsNote = resultsFailed ? ' Some competition results could not be loaded; cached results are shown where available.' : '';
+    if (couplesFailed) resultsNote += ' Some couple competitions (Strictly, routines) could not be checked for followers; what was found before is shown.';
+    if (switched.length) resultsNote += ` ${switched.join(', ')}.`;
+    if (failed || resultsFailed || couplesFailed) {
       setStatus(failed ? `${failed} ${failed === 1 ? 'person' : 'people'} could not be refreshed. Cached data is shown where available.${resultsNote}` : resultsNote.trim(), 'error');
     } else {
-      setStatus(updatedText());
+      setStatus([updatedText(), ...switched].join(' · '));
     }
     scheduleChangedIndicatorReset();
   } finally {
@@ -650,7 +983,7 @@ function renderResults() {
     <article class="participant${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}" data-person="${escapeHtml(participant.query)}">
       <button class="swipe-delete" type="button" data-swipe-delete="${escapeHtml(participant.query)}" tabindex="-1" aria-hidden="true">${TRASH_ICON}</button>
       <div class="swipe-track">
-      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button></h2>${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">Bib ${escapeHtml(participant.query)}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
+      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button></h2>${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
       <div id="${bodyId}" class="participant-body panel">${renderParticipantBody(participant, collapsed)}</div>
       </div>
     </article>`;
@@ -694,7 +1027,7 @@ function roundInfo(roundId) {
 
 function renderParticipantBody(participant, collapsed) {
   const competitions = (participant.competitions || []).map((competition) => renderCompetition(competition, participant, collapsed)).join('');
-  if (!participant.error) return competitions || '<p class="participant-error">No competition details found.</p>';
+  if (!participant.error) return competitions || `<p class="participant-error">${queryName(participant.query) ? 'Not found in the couples of any Strictly or routine yet. They show up here once the heat lists are public.' : 'No competition details found.'}</p>`;
   const prefix = competitions ? 'Showing cached results. ' : '';
   return `<p class="participant-error">${escapeHtml(prefix + participant.error)}</p>${competitions}`;
 }
@@ -779,7 +1112,7 @@ function renderParticipantResults(participant) {
   const competitions = (participant.competitions || []).filter((competition) => competition.rounds.some((round) => round.status === 'in'));
   const body = competitions.map((competition) => renderCompetitionResults(competition, participant)).join('') || '<p class="participant-error">No competition details found.</p>';
   return `<article class="participant" data-focus-key="${escapeHtml(participant.query)}">
-      <header class="participant-header"><h2 class="participant-name">${escapeHtml(participant.name)}</h2><span class="bib">Bib ${escapeHtml(participant.query)}</span></header>
+      <header class="participant-header"><h2 class="participant-name">${escapeHtml(participant.name)}</h2><span class="bib">${escapeHtml(bibLabel(participant.query))}</span></header>
       <div class="participant-body panel">${body}</div>
     </article>`;
 }
@@ -790,7 +1123,7 @@ function renderCompetitionResults(competition, participant) {
   const partner = final?.result.partner && !competition.partner ? `with ${escapeHtml(final.result.partner)}` : '';
   const meta = [competitionMeta(competition), partner].filter(Boolean).join(' · ');
   // Newest round first, so the final (the result that matters most) leads.
-  const rounds = [...danced].reverse().map((round) => renderRoundResults(round, participant)).join('');
+  const rounds = [...danced].reverse().map((round) => renderRoundResults(round, participant, competition)).join('');
   const placement = final ? `<span class="placement ${placeClass(final.result.placement)}" aria-label="Final placement ${escapeHtml(final.result.value)} of ${final.result.fieldSize}"><span>${renderPlacement(final.result.value)}</span><small>of ${final.result.fieldSize}</small></span>` : '';
   // Judges are shown by initials; their full names are listed once per competition.
   const judges = new Map();
@@ -799,13 +1132,14 @@ function renderCompetitionResults(competition, participant) {
   return `<section class="competition"><div class="comp-row"><div class="comp-main"><h3 class="competition-title">${escapeHtml(competition.title)}</h3>${meta ? `<p class="meta-line">${meta}</p>` : ''}</div>${placement}</div><ul class="round-rows">${rounds}</ul>${key}</section>`;
 }
 
-function renderRoundResults(round, participant) {
+function renderRoundResults(round, participant, competition) {
   const result = round.result;
   let outcome = '<span class="outcome pending">No results yet</span>';
   if (result?.notFound) outcome = '<span class="outcome pending">Not in the results</span>';
   // A final's placement already leads the competition, so its row doesn't repeat it.
   else if (hasResult(result)) outcome = result.kind === 'final' ? '' : renderRoundResultChip(result);
-  const partner = hasResult(result) && result.partner && result.kind !== 'final' ? ` <span class="round-row-detail">with ${escapeHtml(result.partner)}</span>` : '';
+  // The competition line already names a fixed partner (Strictly, routines).
+  const partner = hasResult(result) && result.partner && result.kind !== 'final' && result.partner !== competition.partner ? ` <span class="round-row-detail">with ${escapeHtml(result.partner)}</span>` : '';
   const marks = hasResult(result) ? `<div class="judge-marks">${result.judges.map(renderJudgeScore).join('')}</div>` : '';
   const head = `<span class="round-row-name">${escapeHtml(round.name)}</span>${partner}<span class="round-row-detail">${hasResult(result) ? 'Everyone' : 'Heat lists'}</span>${outcome}`;
   const row = round.id
@@ -879,11 +1213,25 @@ function selectAddTab(tab) {
   else (state?.roster ? elements.nameQuery : elements.rosterButton).focus();
 }
 
+// Whether a watch list entry already stands for this person. Name entries compare as names,
+// so a competitor list reloaded with other spacing or accents doesn't add them twice, nor add
+// someone by name whose bib is watched. (A competitor list never has a person without a bib
+// who shares a name with someone with one, unless it was loaded before they got their bib.)
+function isWatched(query, personName = '') {
+  const name = queryName(query) || personName;
+  if (state.watchList.includes(query)) return true;
+  if (!name) return false;
+  // Someone with a bib is watched by name until the next refresh switches the entry.
+  if (!queryName(query)) return state.watchList.some((item) => queryName(item) && personKey(queryName(item)) === personKey(name));
+  const nameOf = (item) => queryName(item) || state.results?.find((result) => result.query === item)?.name || '';
+  return state.watchList.some((item) => personKey(nameOf(item)) === personKey(name));
+}
+
 function addToWatchList(query) {
   elements.addDialog.close();
   if (!query) return;
-  if (state.watchList.includes(query)) {
-    setStatus(`Bib ${query} is already on your watch list.`);
+  if (isWatched(query)) {
+    setStatus(`${queryName(query) || `Bib ${query}`} is already on your watch list.`);
     return;
   }
   state.watchList.push(query);
@@ -967,6 +1315,11 @@ function indexName(name) {
   return { key, starts, ends };
 }
 
+// What adding a competitor puts on the watch list: their bib, or their name if they have none.
+function rosterQuery(person) {
+  return person.bib || nameQuery(person.name);
+}
+
 function rosterEntries() {
   const roster = state?.roster || null;
   if (rosterIndex.roster !== roster) {
@@ -1029,8 +1382,9 @@ function renderNameSuggestions() {
   }
   const more = matches.length - MAX_SUGGESTIONS;
   elements.nameSuggestions.innerHTML = matches.slice(0, MAX_SUGGESTIONS).map(({ entry, ranges }) => {
-    const tracked = state.watchList.includes(entry.bib);
-    return `<button class="suggestion" type="button" data-bib="${escapeHtml(entry.bib)}"><span class="suggestion-name">${highlightName(entry.name, ranges)}</span>${tracked ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">#${escapeHtml(entry.bib)}</span></button>`;
+    const query = rosterQuery(entry);
+    const tracked = isWatched(query, entry.name);
+    return `<button class="suggestion" type="button" data-query="${escapeHtml(query)}"><span class="suggestion-name">${highlightName(entry.name, ranges)}</span>${tracked ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${entry.bib ? `#${escapeHtml(entry.bib)}` : 'No bib'}</span></button>`;
   }).join('') + (more > 0 ? `<p class="suggestions-empty">${more} more. Keep typing to narrow it down.</p>` : '');
 }
 
@@ -1120,7 +1474,7 @@ function removePerson(query) {
   if (state.customOrder) state.customOrder = state.customOrder.filter((item) => item !== query);
   saveState();
   renderAll();
-  setStatus(`${query} removed from the watch list.`);
+  setStatus(`${queryName(query) || query} removed from the watch list.`);
 }
 
 elements.results.addEventListener('click', (event) => {
@@ -1169,14 +1523,14 @@ elements.addTabs.forEach((tab) => tab.addEventListener('click', () => selectAddT
 elements.rosterButton.addEventListener('click', loadRoster);
 elements.nameQuery.addEventListener('input', renderNameSuggestions);
 elements.nameSuggestions.addEventListener('click', (event) => {
-  const suggestion = event.target.closest('[data-bib]');
-  if (suggestion) addToWatchList(suggestion.dataset.bib);
+  const suggestion = event.target.closest('[data-query]');
+  if (suggestion) addToWatchList(suggestion.dataset.query);
 });
 // The keyboard's Go/Enter key picks the top suggestion.
 elements.nameForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const first = elements.nameSuggestions.querySelector('[data-bib]');
-  if (first) addToWatchList(first.dataset.bib);
+  const first = elements.nameSuggestions.querySelector('[data-query]');
+  if (first) addToWatchList(first.dataset.query);
 });
 elements.resetButtons.forEach((button) => button.addEventListener('click', () => {
   pendingRemoval = null;
@@ -1231,13 +1585,14 @@ function openResultsView(params) {
   elements.backLabel.textContent = `Back to ${backLabelText('Watch list')}`;
   renderResultsView();
   const bib = params.get('bib');
-  if (bib) focusElement(elements.resultsList, params.get('round') ? `${bib}:${params.get('round')}` : bib);
+  if (bib) focusElement(elements.resultsList, params.get('round') ? `${bib}:${params.get('round')}` : bib, bib);
 }
 
 // Marks the person (or their round) the user came for and scrolls it into view.
-function focusElement(container, key) {
+// `fallback`: the key to mark when `key` isn't on the page (the person, for one of their rounds).
+function focusElement(container, key, fallback = '') {
   const target = container.querySelector(`[data-focus-key="${CSS.escape(key)}"]`)
-    || container.querySelector(`[data-focus-key="${CSS.escape(key.split(':')[0])}"]`);
+    || (fallback && container.querySelector(`[data-focus-key="${CSS.escape(fallback)}"]`));
   if (!target) return;
   target.classList.add('is-focused');
   requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
@@ -1344,8 +1699,9 @@ function watchedByRound() {
 // Followers in couple competitions have no bib of their own, so they are matched by name.
 function watchedMatcher() {
   const bibs = new Set(state?.watchList || []);
-  const names = new Map((state?.results || []).filter((participant) => participant.name !== participant.query).map((participant) => [searchKey(participant.name), participant.query]));
-  return (person) => (person.bib && bibs.has(person.bib) ? person.bib : names.get(searchKey(person.name)) || '');
+  const names = new Map((state?.results || []).filter((participant) => participant.name !== participant.query).map((participant) => [personKey(participant.name), participant.query]));
+  (state?.watchList || []).filter(queryName).forEach((query) => names.set(personKey(queryName(query)), query));
+  return (person) => (person.bib && bibs.has(person.bib) ? person.bib : names.get(personKey(person.name)) || '');
 }
 
 function openRoundsView(params) {
@@ -1465,7 +1821,8 @@ function renderMarshalList(data) {
       const follower = heat.followers[index] || { bib: '', name: '' };
       const lead = personEntry(leader, matchWatched);
       const follow = personEntry({ ...follower, bib: '' }, matchWatched);
-      const watched = lead.watched || follow.watched;
+      // When both partners are watched, the one this page was opened for is the one to scroll to.
+      const watched = [lead.watched, follow.watched].find((key) => key && key === focusBib) || lead.watched || follow.watched;
       const scratched = leader.scratched || follower.scratched;
       return `<li class="lineup-person${watched ? ' is-watched' : ''}${scratched ? ' is-scratched' : ''}"${watched ? ` data-focus-key="${escapeHtml(watched)}"` : ''}><span class="lineup-bib">${escapeHtml(leader.bib)}</span><span class="lineup-name">${escapeHtml(leader.name)} <span class="lineup-amp">&amp;</span> ${escapeHtml(follower.name)}${scratched ? ' <em>scratched</em>' : ''}</span></li>`;
     }).join('')}</ol>`;
@@ -1487,13 +1844,15 @@ function shortMark(value, kind) {
 
 function renderRoundStandings(data) {
   const matchWatched = watchedMatcher();
+  const focusBib = roundsParams.get('bib') || '';
   const tables = data.tables.map((table) => {
     // The chief judge's column is usually empty: it only scores to break a tie.
     const shown = table.judges.map((judge, index) => ({ ...judge, index })).filter((judge) => table.rows.some((row) => row.scores[judge.index]?.value));
     const legend = `<p class="judge-legend">${shown.map((judge) => `<abbr title="${escapeHtml(judge.name)}">${judge.chief ? '♛' : ''}${escapeHtml(judge.initials)}</abbr>`).join('<span aria-hidden="true"> · </span>')}</p>`;
     const totals = table.rows.map((row) => Number(row.result) || 0);
     const rows = table.rows.map((row, index) => {
-      const watched = matchWatched({ bib: row.bib, name: row.name }) || matchWatched({ bib: row.partnerBib, name: row.partnerName });
+      const partners = [matchWatched({ bib: row.bib, name: row.name }), matchWatched({ bib: row.partnerBib, name: row.partnerName })];
+      const watched = partners.find((key) => key && key === focusBib) || partners[0] || partners[1];
       const rank = data.kind === 'final' ? row.placement || index + 1 : 1 + totals.filter((total) => total > totals[index]).length;
       const outcome = data.kind === 'final'
         ? ''
@@ -1989,7 +2348,7 @@ function matchFavourites(dancers, people) {
 function unwatchedFavourites() {
   if (!state?.roster || !favourites?.dancers?.length) return [];
   return matchFavourites(favourites.dancers, state.roster.people)
-    .filter((match) => match.people.length && !match.people.some((person) => state.watchList.includes(person.bib)));
+    .filter((match) => match.people.length && !match.people.some((person) => isWatched(rosterQuery(person), person.name)));
 }
 
 // Banner in Add person → By name, once the competitor list is loaded.
@@ -2014,13 +2373,14 @@ function renderBulkDialog() {
   const found = matches.filter((match) => match.people.length);
   const missing = matches.filter((match) => !match.people.length);
   const seen = new Set();
-  const rows = found.flatMap(({ dancer, people }) => people.filter((person) => !seen.has(person.bib) && seen.add(person.bib)).map((person) => {
-    const onList = state.watchList.includes(person.bib);
+  const rows = found.flatMap(({ dancer, people }) => people.filter((person) => !seen.has(rosterQuery(person)) && seen.add(rosterQuery(person))).map((person) => {
+    const query = rosterQuery(person);
+    const onList = isWatched(query, person.name);
     const ambiguous = people.length > 1;
     let hint = '';
     if (ambiguous) hint = `Several competitors match ${dancer.name}`;
     else if (nameKey(person.name) !== nameKey(dancer.name)) hint = `On SwingPoints: ${dancer.name}`;
-    return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="bib" value="${escapeHtml(person.bib)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${escapeHtml(person.name)}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">#${escapeHtml(person.bib)}</span></label>`;
+    return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${escapeHtml(person.name)}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
   }));
   const total = favourites.dancers.length;
   let copy = `${found.length} of your ${total} favourite${total === 1 ? '' : 's'} ${found.length === 1 ? 'competes' : 'compete'} at ${state.eventTitle || `event #${state.eventId}`}. Competitor list loaded ${formatTime(roster.fetchedAt)}.`;
@@ -2034,18 +2394,18 @@ function renderBulkDialog() {
   updateBulkSubmit();
 }
 
-function selectedBulkBibs() {
-  return [...elements.bulkList.querySelectorAll('input[name="bib"]:checked:not(:disabled)')].map((input) => input.value);
+function selectedBulkQueries() {
+  return [...elements.bulkList.querySelectorAll('input[name="query"]:checked:not(:disabled)')].map((input) => input.value);
 }
 
 function updateBulkSubmit() {
-  const count = selectedBulkBibs().length;
+  const count = selectedBulkQueries().length;
   elements.bulkSubmit.disabled = count === 0;
   elements.bulkSubmit.textContent = count ? `Add ${count} ${count === 1 ? 'person' : 'people'}` : 'Add people';
 }
 
-function addManyToWatchList(bibs) {
-  const added = [...new Set(bibs)].filter((bib) => bib && !state.watchList.includes(bib));
+function addManyToWatchList(queries) {
+  const added = [...new Set(queries)].filter((query) => query && !isWatched(query));
   if (!added.length) return;
   state.watchList.push(...added);
   saveState();
@@ -2068,9 +2428,9 @@ elements.bulkReload.addEventListener('click', () => {
 });
 elements.bulkForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const bibs = selectedBulkBibs();
+  const queries = selectedBulkQueries();
   elements.bulkDialog.close();
-  addManyToWatchList(bibs);
+  addManyToWatchList(queries);
 });
 
 // ---- Pull to refresh ----
@@ -2100,6 +2460,7 @@ const TO_TOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h1
 
 function personName(query) {
   const participant = (state?.results || []).find((result) => result.query === query);
+  if (queryName(query)) return queryName(query);
   return participant && participant.name !== query ? participant.name : `Bib ${query}`;
 }
 
@@ -2107,7 +2468,7 @@ function openReorderDialog() {
   if (!state) return;
   elements.reorderList.innerHTML = customOrder().map((query) => {
     const name = escapeHtml(personName(query));
-    return `<li class="reorder-item" data-query="${escapeHtml(query)}"><span class="reorder-rank"></span><span class="reorder-name">${name}<small>Bib ${escapeHtml(query)}</small></span><button class="reorder-top" type="button" data-move-top aria-label="Move ${name} to the top">${TO_TOP_ICON}</button><button class="reorder-handle" type="button" data-drag-handle>${GRIP_ICON}</button></li>`;
+    return `<li class="reorder-item" data-query="${escapeHtml(query)}"><span class="reorder-rank"></span><span class="reorder-name">${name}<small>${escapeHtml(bibLabel(query))}</small></span><button class="reorder-top" type="button" data-move-top aria-label="Move ${name} to the top">${TO_TOP_ICON}</button><button class="reorder-handle" type="button" data-drag-handle>${GRIP_ICON}</button></li>`;
   }).join('');
   numberReorderItems();
   elements.reorderDialog.showModal();
