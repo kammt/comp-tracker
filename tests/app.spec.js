@@ -75,6 +75,8 @@ test('fetches a competitor by bib number', async ({ page }) => {
   await expect(ada.locator('.comp-progress')).toHaveText('prelimHeat 2');
   // The final has no heats yet, so she is neither in nor out of it.
   await expect(ada.locator('.round-row.is-pending')).toContainText('Not out yet');
+  // The API lists the final first; the rounds still show in running order.
+  await expect(ada.locator('.round-row-name')).toHaveText(['prelim', 'final']);
 
   await addByBib(page, '77');
   await expect(card(page, '77')).toContainText('Bib number 77 does not exist in event 393.');

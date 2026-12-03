@@ -241,7 +241,27 @@ function personKey(name) {
 
 // Every round of the event, in running order. Round names are "<competition> <round>".
 function fetchEventRounds(eventId) {
-  return apiGet('rounds.list', { event: eventId }).then((rounds) => rounds || []);
+  return apiGet('rounds.list', { event: eventId }).then((rounds) => inRunningOrder(rounds || []));
+}
+
+const ROUND_STAGES = ['prelim', 'quarter', 'semi', 'final'];
+
+// scoring.dance usually lists each competition's rounds in order, but not always (event 467 gave
+// "final, prelim, semi"). So within each competition, sort them by stage, or by their scheduled
+// start (given even when hidden) if a round is named otherwise. Competitions keep their order.
+function inRunningOrder(rounds) {
+  const competitions = new Map();
+  rounds.forEach((round) => {
+    const { competition } = roundCompetition(cleanName(round.name));
+    if (!competitions.has(competition)) competitions.set(competition, []);
+    competitions.get(competition).push(round);
+  });
+  return [...competitions.values()].flatMap((items) => {
+    const stages = items.map((round) => ROUND_STAGES.indexOf(roundCompetition(cleanName(round.name)).round.toLowerCase()));
+    if (stages.every((stage) => stage >= 0)) return items.map((round, index) => [round, stages[index]]).sort((a, b) => a[1] - b[1]).map(([round]) => round);
+    if (items.every((round) => Number.isFinite(round.start?.unix))) return [...items].sort((a, b) => a.start.unix - b.start.unix);
+    return items;
+  });
 }
 
 // `infos`, if given, collects the raw participant info by bib (couple lookups reuse it).

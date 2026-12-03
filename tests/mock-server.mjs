@@ -122,10 +122,11 @@ function eventsList() {
 
 function roundsList(state) {
   const start = (time) => ({ iso8601: `2026-11-24T${time}:00+01:00`, hidden: false });
+  // Like the real API at times, a final comes before its prelim; the app puts them in order.
   return [
+    { id: FINAL, name: 'Novice Jack&Jill final', heats: state.resultsReleased ? 1 : 0, results_published: false, start: start('18:00') },
     { id: PRELIM, name: 'Novice Jack&Jill prelim', heats: 3, results_published: state.resultsReleased, start: start('10:00') },
     { id: STRICTLY_PRELIM, name: 'Strictly Novice prelim', heats: 2, results_published: state.resultsReleased, start: start('12:00') },
-    { id: FINAL, name: 'Novice Jack&Jill final', heats: state.resultsReleased ? 1 : 0, results_published: false, start: start('18:00') },
     { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: state.resultsReleased ? 1 : 0, results_published: state.strictlyFinalScored, start: start('19:00') },
     { id: ROUTINES_FINAL, name: 'Routines final', heats: 1, results_published: false, start: start('20:00') },
     ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: 1, results_published: false, start: start('21:00') }] : []),
