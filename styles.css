@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
-:root { --ink: #17231f; --muted: #65736e; --paper: #f1f3ee; --panel: #ffffff; --group: #ffffff; --surface: #eef2ee; --line: #dce3dc; --hair: #e2e7e1; --mint: #b5edce; --mint-strong: #16835c; --coral: #da5b4d; --amber: #9a6a00; --gold: #f3d36b; --silver: #d6dce1; --bronze: #e5b088; --honor: #c9dafb; --on-accent: #102219; --danger-ink: #b23b30; --out-ink: #9a2a22; --row-active: rgba(23,35,31,.06); --shadow: 0 1px 2px rgba(23,35,31,.06), 0 1px 1px rgba(23,35,31,.03); --bar: rgba(241,243,238,.86); --track-off: #b8c3bc; --nav-h: 56px; --gutter: 16px; }
+:root { --ink: #17231f; --muted: #65736e; --paper: #f1f3ee; --panel: #ffffff; --group: #ffffff; --surface: #eef2ee; --line: #dce3dc; --hair: #e2e7e1; --mint: #b5edce; --mint-strong: #16835c; --coral: #da5b4d; --amber: #9a6a00; --gold: #f3d36b; --silver: #d6dce1; --bronze: #e5b088; --honor: #c9dafb; --on-accent: #102219; --danger-ink: #b23b30; --in-ink: #1d6a45; --out-ink: #9a2a22; --row-active: rgba(23,35,31,.06); --shadow: 0 1px 2px rgba(23,35,31,.06), 0 1px 1px rgba(23,35,31,.03); --bar: rgba(241,243,238,.86); --track-off: #b8c3bc; --nav-h: 56px; --gutter: 16px; }
 :root {
   /* Liquid Glass: a thin tinted pane that blurs and brightens what scrolls under it, with a lit top
      edge, a soft rim and a floating shadow. Safari cannot refract a backdrop, so blur stands in for it. */
@@ -185,7 +185,8 @@ button.round-row:active { background: var(--row-active); }
 .round-row.is-pending { color: var(--muted); }
 /* Out: the bold name in the normal text colour, struck through. */
 .round-row.is-out .round-row-name { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-/* "Out": a dark red, so rounds they did not make stand out from the heats they did. */
+/* Their heat: a dark green, and "Out": a dark red, so both stand apart from the grey "Not out yet". */
+.round-row.is-in .round-row-detail { color: var(--in-ink); font-weight: 600; }
 .round-row.is-out .round-row-detail { color: var(--out-ink); font-weight: 600; }
 .row-chevron { flex: none; width: 16px; height: 16px; margin-right: -2px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 /* All rounds: the round on the left, its state and time on the right. */
@@ -426,7 +427,7 @@ html, body { overscroll-behavior-y: contain; }
 @media (prefers-color-scheme: dark) {
 	/* OLED black: a true black page, lists a step above it, hairlines instead of shadows, and the brand mint kept bright. */
 	:root { --ink: #f6f8f7; --muted: #8e9893; --paper: #000000; --panel: #0d0f0e; --group: #121514; --surface: #1d2120; --chip: #252a28; --line: #2a302d; --hair: #222826; --dash: #333a37; --on-accent: #08160f; --row-active: rgba(255,255,255,.06);
-		--mint: #b5edce; --mint-strong: #6fe0a9; --coral: #ff7d6e; --amber: #f5c451; --gold: #f3d36b; --silver: #c5cdd4; --bronze: #d89b6b; --honor: #a9c3f2; --danger-ink: #ff9d91; --out-ink: #e8776a; --danger-bg: #1d0e0c; --danger-line: #4a2420; --track-off: #48514d; --shadow: none; --bar: rgba(0,0,0,.8); }
+		--mint: #b5edce; --mint-strong: #6fe0a9; --coral: #ff7d6e; --amber: #f5c451; --gold: #f3d36b; --silver: #c5cdd4; --bronze: #d89b6b; --honor: #a9c3f2; --danger-ink: #ff9d91; --in-ink: #5cc98f; --out-ink: #e8776a; --danger-bg: #1d0e0c; --danger-line: #4a2420; --track-off: #48514d; --shadow: none; --bar: rgba(0,0,0,.8); }
 	/* Glass on OLED black: a smoky pane with a faint lit edge instead of a bright frost. */
 	:root { --glass: rgba(38,42,40,.62); --glass-sheen: rgba(255,255,255,.07); --glass-hi: rgba(255,255,255,.2); --glass-rim: rgba(255,255,255,.07); --glass-edge: rgba(0,0,0,.5); --glass-shadow: 0 8px 28px rgba(0,0,0,.55); --glass-blur: blur(20px) saturate(1.7); --glass-lens: rgba(255,255,255,.1); --glass-press: rgba(255,255,255,.1); --sheet: rgba(24,27,26,.82); }
 	input::placeholder { color: var(--muted); opacity: .7; }
