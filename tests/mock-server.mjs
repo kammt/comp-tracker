@@ -40,6 +40,9 @@ const INITIAL_STATE = {
   charlesTwiceInPrelim: false,
   // Requests for the Strictly final's heat list fail (a server error).
   strictlyFinalBroken: false,
+  // The round list marks rounds as published, but the event still withholds their results
+  // (as event 467 did): every results request fails with error 42.
+  resultsWithheld: false,
 };
 const states = new Map();
 
@@ -204,6 +207,7 @@ function marshList(roundId, state) {
 }
 
 function roundResult(roundId, state) {
+  if (state.resultsWithheld) return apiError(42, 'Event results not published yet');
   if (!state.resultsReleased) return apiError(88, 'No results yet');
   const dancer = (bib) => ({ bib: String(bib), fullname: PEOPLE[bib].name });
   if (roundId === String(PRELIM)) {

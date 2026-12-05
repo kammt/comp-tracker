@@ -421,3 +421,19 @@ test('finds a couple competition added during the event', async ({ page, setMock
   await expect(competition(hedy, 'Strictly Advanced').locator('.meta-line')).toHaveText('Follower · with Tim Berners-Lee');
   await expect(competition(hedy, 'Strictly Advanced').locator('.comp-progress')).toHaveText('prelimHeat 1');
 });
+
+test('shows heat lists while the event withholds results it lists as published', async ({ page, setMock }) => {
+  await setMock({ resultsReleased: true, resultsWithheld: true });
+  await openEvent(page);
+  await addByBib(page, '2');
+  const grace = card(page, 'Grace Hopper');
+  const graceStrictly = competition(grace, 'Strictly Novice');
+  await expect(graceStrictly.locator('.comp-progress')).toHaveText('finalHeat 1');
+  await expect(page.locator('#status-banner')).not.toContainText('could not');
+  await expect(page.locator('#show-results-button')).toBeHidden();
+
+  // Her rounds open their heat lists, not results that can't be loaded.
+  await graceStrictly.locator('.round-row', { hasText: 'prelim' }).click();
+  await expect(page.locator('#rounds-title')).toHaveText('Strictly Novice');
+  await expect(page.locator('#rounds-content .is-focused')).toHaveText('3Alan Turing & grace hopper');
+});

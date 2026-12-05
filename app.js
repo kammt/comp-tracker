@@ -239,9 +239,28 @@ function personKey(name) {
   return searchKey(cleanName(name)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+const API_RESULTS_NOT_PUBLISHED = 42;
+
 // Every round of the event, in running order. Round names are "<competition> <round>".
-function fetchEventRounds(eventId) {
-  return apiGet('rounds.list', { event: eventId }).then((rounds) => inRunningOrder(rounds || []));
+async function fetchEventRounds(eventId) {
+  const rounds = inRunningOrder((await apiGet('rounds.list', { event: eventId })) || []);
+  return withheldResults(rounds);
+}
+
+// A round can be marked as published while the event still holds back its results: event 467
+// listed its Strictly rounds so, yet each one's results gave "Event results not published yet".
+// One such round is checked; if the event withholds them, no round counts as published, so
+// their heat lists are shown and read instead. Any other failure leaves the rounds as listed.
+async function withheldResults(rounds) {
+  const first = rounds.find((round) => round.results_published);
+  if (!first) return rounds;
+  try {
+    await apiGet('round.result', { round: first.id });
+    return rounds;
+  } catch (error) {
+    if (error.code !== API_RESULTS_NOT_PUBLISHED) return rounds;
+    return rounds.map((round) => ({ ...round, results_published: false }));
+  }
 }
 
 const ROUND_STAGES = ['prelim', 'quarter', 'semi', 'final'];
