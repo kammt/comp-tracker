@@ -9,10 +9,25 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-    <link rel="stylesheet" href="styles.css" />
+    <!-- Neither stylesheet blocks the first paint, so the splash below shows the moment the page
+         arrives instead of a blank screen; app.js waits for styles.css before showing the app. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'" />
+    <link id="app-styles" rel="stylesheet" href="styles.css" media="print" onload="this.media='all'" />
+    <style>
+      body { margin: 0; background: #f1f3ee; }
+      .splash { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: #f1f3ee; transition: opacity .25s ease-out; animation: splash-give-up 0s 8s forwards; }
+      .splash svg { width: 88px; height: 88px; }
+      .splash.is-done { opacity: 0; pointer-events: none; }
+      /* Should app.js never start, don't hide the page behind the splash forever. */
+      @keyframes splash-give-up { to { visibility: hidden; } }
+      @media (prefers-color-scheme: dark) { body, .splash { background: #000; } }
+    </style>
     <title>CompTracker | WCS comp results tracker</title>
   </head>
   <body>
+    <div id="splash" class="splash" aria-hidden="true"><svg viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#12231f"/><g transform="translate(96 98) scale(1.1) translate(-96 -98)"><path d="M60 44H132V72C132 101 116 120 96 120S60 101 60 72Z" fill="#b5edce"/><path d="M62 56H50Q42 56 42 64Q42 88 66 96M130 56H142Q150 56 150 64Q150 88 126 96" fill="none" stroke="#b5edce" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M89 118H103L106 136H86Z" fill="#b5edce"/><rect x="64" y="134" width="64" height="18" rx="6" fill="#b5edce"/><path d="M96.0 62.0L100.4 72.9L112.2 73.7L103.1 81.3L106.0 92.8L96.0 86.5L86.0 92.8L88.9 81.3L79.8 73.7L91.6 72.9Z" fill="#da5b4d"/></g></svg></div>
     <main class="app-shell">
       <nav id="view-tabs" class="tabs view-tabs" role="tablist" aria-label="View" style="--tab-count: 3; --tab-index: 1" hidden>
         <button class="tab" type="button" role="tab" aria-selected="false" data-view-tab="setup"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5.5h4V20"/></svg><span>Home</span></button>

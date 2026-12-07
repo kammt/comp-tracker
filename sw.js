@@ -1,4 +1,4 @@
-const CACHE = 'comptracker-v40';
+const CACHE = 'comptracker-v41';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -12,22 +12,22 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network first, so app updates reach users right away; the cache is only an offline fallback.
-// `no-cache` revalidates with the server (a cheap 304 when nothing changed) instead of trusting
-// GitHub Pages' 10-minute max-age, which could otherwise serve stale or mismatched files.
+// Cache first: the app opens straight from the copy saved at install instead of waiting on the
+// network, so a launch shows the splash (or the app) at once even on a slow connection.
+// Updates arrive as a new service worker: every change users would notice bumps CACHE, so the
+// browser installs the new version in the background and app.js reloads onto it once idle (see
+// setupServiceWorker). A change shipped without a bump never reaches installed apps.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   if (new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(
-    fetch(request, { cache: 'no-cache' })
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request, { ignoreSearch: request.mode === 'navigate' }).then((cached) => cached || Response.error())),
+    caches.open(CACHE).then(async (cache) => {
+      const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) event.waitUntil(cache.put(request, response.clone()));
+      return response;
+    }),
   );
 });

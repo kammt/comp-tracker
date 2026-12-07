@@ -3132,12 +3132,43 @@ function setupServiceWorker() {
   });
 }
 
+// styles.css loads without blocking the first paint (see index.html), so the app starts once it
+// has arrived: before that, views would render, scroll and measure unstyled.
+function whenStylesLoaded() {
+  const link = document.getElementById('app-styles');
+  if (!link || link.media === 'all') return Promise.resolve();
+  return new Promise((resolve) => {
+    link.addEventListener('load', resolve, { once: true });
+    // Offline with nothing cached there are no styles to wait for; show what there is.
+    link.addEventListener('error', resolve, { once: true });
+  });
+}
+
+// Fades out the splash from index.html once the first view is styled and on screen. Fonts get a
+// short grace period so the text doesn't visibly swap typefaces right after the splash goes.
+async function hideSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  await Promise.race([document.fonts?.ready, new Promise((resolve) => setTimeout(resolve, 400))]);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    splash.remove();
+    return;
+  }
+  splash.addEventListener('transitionend', () => splash.remove(), { once: true });
+  setTimeout(() => splash.remove(), 500);
+  splash.classList.add('is-done');
+}
+
 setupServiceWorker();
-route();
-setupPullToRefresh();
-setupSwipeToDelete();
-setupTabLens();
-setupReorderDrag();
-preventZoom();
-// The setup page already loads the live events on its own.
-if (state && isUserReload()) refreshCurrentView();
+whenStylesLoaded().then(() => {
+  route();
+  setupPullToRefresh();
+  setupSwipeToDelete();
+  setupTabLens();
+  setupReorderDrag();
+  preventZoom();
+  // The setup page already loads the live events on its own.
+  if (state && isUserReload()) refreshCurrentView();
+  hideSplash();
+});

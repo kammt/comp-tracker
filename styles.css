@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-
 :root { --ink: #17231f; --muted: #65736e; --paper: #f1f3ee; --panel: #ffffff; --group: #ffffff; --surface: #eef2ee; --line: #dce3dc; --hair: #e2e7e1; --mint: #b5edce; --mint-strong: #16835c; --coral: #da5b4d; --amber: #9a6a00; --gold: #f3d36b; --silver: #d6dce1; --bronze: #e5b088; --honor: #c9dafb; --on-accent: #102219; --danger-ink: #b23b30; --in-ink: #1d6a45; --out-ink: #9a2a22; --row-active: rgba(23,35,31,.06); --shadow: 0 1px 2px rgba(23,35,31,.06), 0 1px 1px rgba(23,35,31,.03); --bar: rgba(241,243,238,.86); --track-off: #b8c3bc; --nav-h: 56px; --gutter: 16px; }
 :root {
   /* Liquid Glass: a thin tinted pane that blurs and brightens what scrolls under it, with a lit top
