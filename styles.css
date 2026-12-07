@@ -6,7 +6,7 @@
      edge, a soft rim and a floating shadow. Safari cannot refract a backdrop, so blur stands in for it. */
   --glass: rgba(255,255,255,.64); --glass-sheen: rgba(255,255,255,.42); --glass-hi: rgba(255,255,255,.95); --glass-rim: rgba(255,255,255,.55); --glass-edge: rgba(23,35,31,.07);
   --glass-shadow: 0 8px 28px rgba(23,35,31,.12), 0 1px 4px rgba(23,35,31,.07); --glass-blur: blur(20px) saturate(1.9) brightness(1.06);
-  --glass-lens: rgba(23,35,31,.075); --sheet: rgba(255,255,255,.82); --glass-press: rgba(23,35,31,.08); --spring: cubic-bezier(.3, 1.35, .5, 1);
+  --glass-lens: rgba(23,35,31,.075); --lens-fill: rgb(252,253,253); --lens-rim: rgba(255,255,255,.9); --lens-sheen: rgba(255,255,255,.5); --lens-shadow: 0 6px 18px rgba(23,35,31,.16), 0 0 0 .5px rgba(23,35,31,.08); --sheet: rgba(255,255,255,.82); --glass-press: rgba(23,35,31,.08); --spring: cubic-bezier(.3, 1.35, .5, 1);
 }
 * { box-sizing: border-box; }
 /* Component display rules would otherwise override the hidden attribute. */
@@ -280,22 +280,43 @@ button.round-row:active { background: var(--row-active); }
 /* ---- Bottom actions ---- */
 
 /* ---- Tab bar: a glass capsule, floating at the bottom on phones and a segmented control on wide
-   screens. A lens slides under the selected tab (app.js sets --tab-index and --tab-count). ---- */
+   screens. A glass lens sits on the selected tab (app.js sets --tab-index and --tab-count). Press
+   the bar and the lens lifts into a bigger, clearer drop of glass that magnifies what it passes
+   over; drag it and it follows the finger, stretching with speed; let go and it drops onto the
+   nearest tab. While a finger holds it, app.js sets --tab-pos (fractional) and --lens-stretch. ---- */
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 14px; padding: 4px; background: var(--surface); border-radius: 999px; }
 .tab { padding: 8px 10px; color: var(--muted); background: transparent; border: 0; border-radius: 999px; font-weight: 700; }
 .tab[aria-selected="true"] { color: var(--ink); background: var(--panel); box-shadow: 0 1px 4px rgba(23,35,31,.12); }
-.tabs.view-tabs { position: relative; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; max-width: 420px; margin: 0 0 18px; background: linear-gradient(var(--glass-sheen), transparent 55%), var(--glass); box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-.view-tabs::before { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--tab-count, 3)); background: var(--glass-lens); border-radius: 999px; box-shadow: inset 0 1px 0 var(--glass-hi); content: ''; transform: translateX(calc(var(--tab-index, 0) * 100%)); transition: transform .45s var(--spring); }
+.tabs.view-tabs { --lens-sx: 1; --lens-sy: 1; --lens-mag: 1; --lens-stretch: 0; position: relative; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; max-width: 420px; margin: 0 0 18px; background: linear-gradient(var(--glass-sheen), transparent 55%), var(--glass); box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: scale .45s var(--spring); }
+/* Lifted, the lens swells past the bar's edges and magnifies its contents a little; speed stretches it along the drag and thins it. */
+.view-tabs.is-lifted { --lens-sx: calc(1.16 + var(--lens-stretch)); --lens-sy: calc(1.36 - var(--lens-stretch) * .55); --lens-mag: 1.14; scale: 1.015; }
 .view-tabs .tab[hidden] { display: none; }
-.view-tabs .tab, .view-tabs .tab[aria-selected="true"] { position: relative; padding: 9px; background: transparent; box-shadow: none; transition: color .2s, transform .3s var(--spring); }
+.view-tabs .tab, .view-tabs .tab[aria-selected="true"] { position: relative; padding: 9px; background: transparent; box-shadow: none; transition: color .2s; }
 .view-tabs .tab[aria-selected="true"] { color: var(--mint-strong); }
-.view-tabs .tab:active { transform: scale(.94); }
+/* Once the lens lifts off it, the tab it left is an ordinary tab again; only the lens tints. */
+.view-tabs.is-lifted .tab[aria-selected="true"] { color: var(--muted); }
 .tab-icon { display: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: reduce) { .view-tabs::before, .view-tabs .tab { transition: none; } }
+/* The lens is a window onto a tinted copy of the tabs (the track). The lens scales about its
+   centre; the track scales back by the same amount and then by --lens-mag, so it is magnified
+   evenly however the lens is stretched. Both move by the same --tab-pos, so they stay lined up. */
+.tab-lens { position: absolute; z-index: 1; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--tab-count, 3)); overflow: hidden; background-color: var(--glass-lens); border-radius: 999px; box-shadow: inset 0 1px 0 var(--glass-hi); pointer-events: none; translate: calc(var(--tab-pos, var(--tab-index, 0)) * 100%) 0; scale: var(--lens-sx) var(--lens-sy); transition: translate .5s var(--spring), scale .45s var(--spring), background-color .25s, box-shadow .25s; }
+.tab-lens-track { position: absolute; top: 0; bottom: 0; left: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: calc(100% * var(--tab-count, 3)); translate: calc(var(--tab-pos, var(--tab-index, 0)) * -100% / var(--tab-count, 3)) 0; scale: calc(var(--lens-mag) / var(--lens-sx)) calc(var(--lens-mag) / var(--lens-sy)); transform-origin: calc((var(--tab-pos, var(--tab-index, 0)) + .5) * 100% / var(--tab-count, 3)) 50%; transition: translate .5s var(--spring), scale .45s var(--spring), transform-origin .5s var(--spring); }
+.view-tabs .tab-ghost { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--mint-strong); font-weight: 700; white-space: nowrap; }
+/* The lit rim: a bright top edge, a soft glow at the bottom, and a fringe of colour at the sides, as light splits at the edge of real glass. */
+.tab-lens::after { position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: radial-gradient(110% 70% at 50% 0%, var(--lens-sheen), transparent 65%); box-shadow: inset 0 0 0 .5px var(--lens-rim), inset 0 1.5px 1px -.5px var(--glass-hi), inset 0 -2px 3px -1.5px var(--lens-rim), inset 4px 0 5px -3px rgba(255,70,170,.5), inset -4px 0 5px -3px rgba(40,170,255,.55); content: ''; opacity: 0; transition: opacity .25s; }
+.view-tabs.is-lifted .tab-lens { background-color: var(--lens-fill); box-shadow: var(--lens-shadow); }
+.view-tabs.is-lifted .tab-lens::after { opacity: 1; }
+/* A finger is steering: the lens follows it exactly, and only the stretch eases. */
+.view-tabs.is-dragging .tab-lens { transition: scale .18s ease-out, background-color .25s, box-shadow .25s; }
+.view-tabs.is-dragging .tab-lens-track { transition: scale .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .view-tabs.is-lifted { --lens-sx: 1; --lens-sy: 1; --lens-mag: 1; scale: none; }
+  .tabs.view-tabs, .view-tabs .tab, .tab-lens, .tab-lens-track, .tab-lens::after { transition: none; }
+}
 @media (max-width: 639px) {
   .tabs.view-tabs { position: fixed; z-index: 10; right: 0; bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px)); left: 0; width: min(100% - 2 * var(--gutter), 400px); margin: 0 auto; }
   .view-tabs .tab, .view-tabs .tab[aria-selected="true"] { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px 6px; font-size: .7rem; font-weight: 600; }
-  .view-tabs .tab[aria-selected="true"] { font-weight: 700; }
+  .view-tabs .tab[aria-selected="true"], .view-tabs .tab-ghost { font-weight: 700; }
   .view-tabs .tab-icon { display: block; }
   body.has-tab-bar .app-shell { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 }
@@ -429,7 +450,7 @@ html, body { overscroll-behavior-y: contain; }
 	:root { --ink: #f6f8f7; --muted: #8e9893; --paper: #000000; --panel: #0d0f0e; --group: #121514; --surface: #1d2120; --chip: #252a28; --line: #2a302d; --hair: #222826; --dash: #333a37; --on-accent: #08160f; --row-active: rgba(255,255,255,.06);
 		--mint: #b5edce; --mint-strong: #6fe0a9; --coral: #ff7d6e; --amber: #f5c451; --gold: #f3d36b; --silver: #c5cdd4; --bronze: #d89b6b; --honor: #a9c3f2; --danger-ink: #ff9d91; --in-ink: #5cc98f; --out-ink: #e8776a; --danger-bg: #1d0e0c; --danger-line: #4a2420; --track-off: #48514d; --shadow: none; --bar: rgba(0,0,0,.8); }
 	/* Glass on OLED black: a smoky pane with a faint lit edge instead of a bright frost. */
-	:root { --glass: rgba(38,42,40,.62); --glass-sheen: rgba(255,255,255,.07); --glass-hi: rgba(255,255,255,.2); --glass-rim: rgba(255,255,255,.07); --glass-edge: rgba(0,0,0,.5); --glass-shadow: 0 8px 28px rgba(0,0,0,.55); --glass-blur: blur(20px) saturate(1.7); --glass-lens: rgba(255,255,255,.1); --glass-press: rgba(255,255,255,.1); --sheet: rgba(24,27,26,.82); }
+	:root { --glass: rgba(38,42,40,.62); --glass-sheen: rgba(255,255,255,.07); --glass-hi: rgba(255,255,255,.2); --glass-rim: rgba(255,255,255,.07); --glass-edge: rgba(0,0,0,.5); --glass-shadow: 0 8px 28px rgba(0,0,0,.55); --glass-blur: blur(20px) saturate(1.7); --glass-lens: rgba(255,255,255,.1); --lens-fill: rgb(40,45,43); --lens-rim: rgba(255,255,255,.28); --lens-sheen: rgba(255,255,255,.1); --lens-shadow: 0 8px 22px rgba(0,0,0,.6); --glass-press: rgba(255,255,255,.1); --sheet: rgba(24,27,26,.82); }
 	input::placeholder { color: var(--muted); opacity: .7; }
 	input:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(111,224,169,.25); }
 	.button-secondary { background: transparent; }

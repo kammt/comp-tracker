@@ -437,3 +437,31 @@ test('shows heat lists while the event withholds results it lists as published',
   await expect(page.locator('#rounds-title')).toHaveText('Strictly Novice');
   await expect(page.locator('#rounds-content .is-focused')).toHaveText('3Alan Turing & grace hopper');
 });
+
+test('drags the tab bar lens to another tab', async ({ page }) => {
+  await page.goto('/');
+  const home = page.getByRole('tab', { name: 'Home' });
+  const favourites = page.getByRole('tab', { name: 'Favourites' });
+  await expect(home).toHaveAttribute('aria-selected', 'true');
+  const from = await home.boundingBox();
+  const to = await favourites.boundingBox();
+  const y = from.y + from.height / 2;
+
+  // Let go short of halfway and the lens drops back on Home.
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  await expect(page.locator('#view-tabs')).toHaveClass(/is-lifted/);
+  await page.mouse.move(from.x + from.width * 0.8, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(home).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#view-tabs')).not.toHaveClass(/is-lifted/);
+
+  // Past halfway it drops on Favourites and opens it.
+  await page.mouse.move(from.x + from.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(favourites).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#favourites$/);
+  await expect(page.locator('#favourites-view')).toBeVisible();
+});

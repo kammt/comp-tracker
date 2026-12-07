@@ -167,7 +167,7 @@ function showView(view, tab = null) {
   // On phones the tab bar is pinned to the bottom, so the page needs room below its content.
   document.body.classList.toggle('has-tab-bar', Boolean(tab));
   elements.viewTabButtons.forEach((button) => button.setAttribute('aria-selected', String(button.dataset.viewTab === tab)));
-  // The glass lens behind the selected tab slides to it; CSS places it from these two numbers.
+  // The glass lens on the selected tab slides to it; CSS places it from these two numbers.
   const visibleTabs = elements.viewTabButtons.filter((button) => !button.hidden);
   elements.viewTabs.style.setProperty('--tab-count', visibleTabs.length);
   elements.viewTabs.style.setProperty('--tab-index', Math.max(0, visibleTabs.findIndex((button) => button.dataset.viewTab === tab)));
@@ -1987,13 +1987,16 @@ elements.roundsContent.addEventListener('click', (event) => {
     renderRoundsView();
   }
 });
+function selectViewTab(name) {
+  const hashes = { rounds: '#rounds', favourites: '#favourites' };
+  history.replaceState(null, '', hashes[name] || `${location.pathname}${location.search}`);
+  route();
+  window.scrollTo(0, 0);
+}
 elements.viewTabs.addEventListener('click', (event) => {
   const tab = event.target.closest('[data-view-tab]');
   if (!tab || tab.getAttribute('aria-selected') === 'true') return;
-  const hashes = { rounds: '#rounds', favourites: '#favourites' };
-  history.replaceState(null, '', hashes[tab.dataset.viewTab] || `${location.pathname}${location.search}`);
-  route();
-  window.scrollTo(0, 0);
+  selectViewTab(tab.dataset.viewTab);
 });
 async function refreshRounds() {
   await loadRounds();
@@ -2686,6 +2689,146 @@ function setupReorderDrag() {
 // The touch gesture that owns the current drag, so a pull to refresh and a swipe on a card never run together.
 let activeGesture = null;
 
+// The tab bar's glass lens, as in iOS: press the bar and the lens lifts and swells, drag it from
+// tab to tab, and let go to drop it on the nearest one and open that page. A tap lifts it too, so
+// it travels to the tapped tab as a drop of glass. The lens shows a tinted copy of the tabs, which
+// CSS magnifies; this keeps the copy in step with the real tabs.
+function setupTabLens() {
+  const bar = elements.viewTabs;
+  const lens = document.createElement('span');
+  lens.className = 'tab-lens';
+  lens.setAttribute('aria-hidden', 'true');
+  const track = document.createElement('span');
+  track.className = 'tab-lens-track';
+  lens.append(track);
+  bar.append(lens);
+
+  const visibleTabs = () => elements.viewTabButtons.filter((button) => !button.hidden);
+  const syncTrack = () => {
+    track.replaceChildren(...visibleTabs().map((button) => {
+      const ghost = document.createElement('span');
+      ghost.className = 'tab tab-ghost';
+      ghost.append(...[...button.childNodes].map((node) => node.cloneNode(true)));
+      ghost.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+      return ghost;
+    }));
+  };
+  // Tabs show and hide as the app moves between home and an event, and the rounds tab renames itself.
+  const observer = new MutationObserver(syncTrack);
+  elements.viewTabButtons.forEach((button) => observer.observe(button, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true }));
+  syncTrack();
+
+  const SLOP = 6;
+  const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let pointerId = null;
+  let startX = 0;
+  let startPos = 0;
+  let pos = 0;
+  let dragging = false;
+  let dropTimer = null;
+  let frame = 0;
+  let lastTime = 0;
+  let lastPos = 0;
+  let velocity = 0;
+  let swallowClick = false;
+
+  const setPos = (value) => {
+    pos = value;
+    bar.style.setProperty('--tab-pos', value.toFixed(4));
+  };
+  // Past the first and last tab the lens still follows, but ever more reluctantly.
+  const rubberBand = (value, max) => {
+    if (value < 0) return -(-value * 0.35) / (1 + -value);
+    if (value > max) return max + ((value - max) * 0.35) / (1 + value - max);
+    return value;
+  };
+  // Speed stretches the lens along the drag, measured each frame and smoothed so it flows.
+  const tick = (now) => {
+    const dt = Math.max(1, now - lastTime);
+    const speed = ((pos - lastPos) * lens.offsetWidth) / dt;
+    lastTime = now;
+    lastPos = pos;
+    velocity += (speed - velocity) * 0.3;
+    bar.style.setProperty('--lens-stretch', Math.min(0.26, Math.abs(velocity) * 0.12).toFixed(3));
+    frame = requestAnimationFrame(tick);
+  };
+  const drop = (delay) => {
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => {
+      bar.classList.remove('is-lifted');
+      bar.style.removeProperty('--tab-pos');
+    }, delay);
+  };
+  const endGesture = () => {
+    pointerId = null;
+    cancelAnimationFrame(frame);
+    bar.style.setProperty('--lens-stretch', '0');
+    bar.classList.remove('is-dragging');
+    if (activeGesture === 'tabs') activeGesture = null;
+  };
+
+  bar.addEventListener('pointerdown', (event) => {
+    if (pointerId !== null || !event.isPrimary || event.button !== 0) return;
+    const tabs = visibleTabs();
+    const selected = Math.max(0, tabs.findIndex((button) => button.getAttribute('aria-selected') === 'true'));
+    const pressed = tabs.indexOf(event.target.closest('[data-view-tab]'));
+    pointerId = event.pointerId;
+    startX = event.clientX;
+    dragging = false;
+    swallowClick = false;
+    if (!activeGesture) activeGesture = 'tabs';
+    clearTimeout(dropTimer);
+    // The lens lifts, gliding to the pressed tab if that is another one.
+    bar.classList.add('is-lifted');
+    startPos = pressed >= 0 ? pressed : selected;
+    setPos(startPos);
+  });
+  bar.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pointerId) return;
+    const dx = event.clientX - startX;
+    if (!dragging) {
+      if (Math.abs(dx) < SLOP) return;
+      dragging = true;
+      bar.setPointerCapture(pointerId);
+      bar.classList.add('is-dragging');
+      lastPos = pos;
+      lastTime = performance.now();
+      velocity = 0;
+      if (!reduceMotion()) frame = requestAnimationFrame(tick);
+    }
+    setPos(rubberBand(startPos + dx / lens.offsetWidth, visibleTabs().length - 1));
+  });
+  bar.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== pointerId) return;
+    const wasDragging = dragging;
+    endGesture();
+    if (!wasDragging) {
+      // A tap: the click that follows opens the tab, while the lens is still lifted and travelling.
+      drop(220);
+      return;
+    }
+    // A drag ends on the nearest tab; the click it may produce must not count as a tap.
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 400);
+    const tabs = visibleTabs();
+    const target = tabs[Math.round(Math.min(tabs.length - 1, Math.max(0, pos)))];
+    if (target && target.getAttribute('aria-selected') !== 'true') selectViewTab(target.dataset.viewTab);
+    bar.style.removeProperty('--tab-pos');
+    drop(140);
+  });
+  bar.addEventListener('pointercancel', (event) => {
+    if (event.pointerId !== pointerId) return;
+    endGesture();
+    drop(0);
+  });
+  bar.addEventListener('click', (event) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
 // Swipe a watch list card left to reveal Delete; tap it, or keep swiping past half the card, to remove the person.
 function setupSwipeToDelete() {
   // The Delete hint is a circle that pops in, then stretches into a capsule as the swipe goes on.
@@ -2993,6 +3136,7 @@ setupServiceWorker();
 route();
 setupPullToRefresh();
 setupSwipeToDelete();
+setupTabLens();
 setupReorderDrag();
 preventZoom();
 // The setup page already loads the live events on its own.
