@@ -6,6 +6,7 @@ Instead of searching for each person on the event wall one by one, you build a w
 
 ## Features
 - **Everyone on one page:** pick an event on scoring.dance and follow any number of people, added by bib number or by name.
+- **Several events at once:** add another event from the calendar button and its people join the same watch list, with one refresh for all. Enter just a bib: if it's taken at more than one of your events, you pick the person.
 - **Progress at a glance:** see each person's competitions, role, partner, rounds made, heat numbers and results.
 - **Heat lists and results:** browse every round of the event, with heat lists and every judge's scores once results are published.
 - **Sort your way:** by when people were added, by name, by latest changes, or in your own order.
@@ -21,6 +22,7 @@ Instead of searching for each person on the event wall one by one, you build a w
 3. Add people by their bib number, or switch to *By name*, load the competitor list and search for them.
 4. Pull down or tap ↻ whenever you want the latest results.
 5. Tap any round to see its heat lists or results, or browse every round under *All rounds*.
+6. Going to two events the same weekend? Tap the calendar button, then *Add another event*.
 
 ## Running locally
 CompTracker is plain HTML, CSS and JavaScript with no build step. Serve the folder with any static web server, for example:

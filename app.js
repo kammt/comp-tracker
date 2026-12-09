@@ -1,4 +1,4 @@
-// All app state lives in one localStorage record so a reload never loses the event.
+// All app state lives in one localStorage record so a reload never loses the events.
 const STORAGE_KEY = 'comptracker-state';
 // The tests (see tests/) point both APIs at a mock server; everyone else uses the real ones.
 const API_URL = window.COMPTRACKER_API_URL || 'https://scoring.dance/api/';
@@ -16,6 +16,11 @@ const elements = {
   eventIdHelp: document.querySelector('#event-id-help'),
   eventIdDialog: document.querySelector('#event-id-dialog'),
   eventPreviewDialog: document.querySelector('#event-preview-dialog'),
+  eventPreviewCopy: document.querySelector('#event-preview-copy'),
+  setupBack: document.querySelector('#setup-back-button'),
+  setupEyebrow: document.querySelector('#setup-eyebrow'),
+  setupTitle: document.querySelector('#setup-title'),
+  setupLede: document.querySelector('#setup-lede'),
   liveEvents: document.querySelector('#live-events-list'),
   eventLabel: document.querySelector('#event-label'),
   results: document.querySelector('#results'),
@@ -23,8 +28,22 @@ const elements = {
   statusLine: document.querySelector('#status-line'),
   refresh: document.querySelector('#refresh-button'),
   addButton: document.querySelector('#add-person-button'),
-  resetButtons: document.querySelectorAll('.reset-event-button'),
-  roundsReset: document.querySelector('#rounds-reset-button'),
+  eventsButtons: document.querySelectorAll('.events-button'),
+  roundsEventsButton: document.querySelector('#rounds-events-button'),
+  eventsDialog: document.querySelector('#events-dialog'),
+  closeEventsDialog: document.querySelector('#close-events-dialog'),
+  eventsCopy: document.querySelector('#events-copy'),
+  eventsList: document.querySelector('#events-list'),
+  addEventButton: document.querySelector('#add-event-button'),
+  resetAllButton: document.querySelector('#reset-all-button'),
+  roundsEventTabs: document.querySelector('#rounds-event-tabs'),
+  addFormNote: document.querySelector('#add-form-note'),
+  addBibSubmit: document.querySelector('#add-bib-submit'),
+  chooseEventDialog: document.querySelector('#choose-event-dialog'),
+  closeChooseEventDialog: document.querySelector('#close-choose-event-dialog'),
+  chooseEventEyebrow: document.querySelector('#choose-event-eyebrow'),
+  chooseEventCopy: document.querySelector('#choose-event-copy'),
+  chooseEventList: document.querySelector('#choose-event-list'),
   addDialog: document.querySelector('#add-dialog'),
   closeAddDialog: document.querySelector('#close-add-dialog'),
   addForm: document.querySelector('#add-form'),
@@ -100,26 +119,94 @@ const elements = {
 let state = readState();
 let pendingEvent = null;
 let pendingRemoval = null;
-// The confirm dialog is shared by Reset event, Remove person and Sign out of SwingPoints.
+// The confirm dialog is shared by Reset everything, Remove person, Remove event and Sign out of SwingPoints.
 let pendingSignOut = false;
+let pendingEventRemoval = null;
 let changedIndicatorTimer = null;
 let refreshInFlight = null;
 let refreshQueued = false;
 
+// Several events can be tracked at once, on one watch list. Each event keeps what belongs to it
+// (its rounds, competitor list and caches) in `state.events`; everything about the watched people
+// is shared. A bib only means something within its event, so each person is kept under a key
+// that names both: "<event ID>/<bib>", or "<event ID>/name:<name>" for someone without a bib.
 function readState() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return stored && stored.eventId && Array.isArray(stored.watchList) ? stored : null;
+    if (stored?.version === 2 && Array.isArray(stored.events) && stored.events.length && Array.isArray(stored.watchList)) return stored;
+    // Saved before more than one event could be tracked.
+    if (stored?.eventId && Array.isArray(stored.watchList)) return migrateState(stored);
+    return null;
   } catch (error) {
     return null;
   }
+}
+
+function migrateState(old) {
+  // The old setup form kept leading zeros ("0393"); events are matched without them now.
+  const eventId = String(old.eventId).replace(/^0+(?=\d)/, '');
+  const key = (query) => watchKey(eventId, query);
+  const { eventTitle, rounds, roundsFetchedAt, roundCache, coupleLists, roster, resultsAvailable } = old;
+  return {
+    version: 2,
+    events: [{ eventId, eventTitle, rounds, roundsFetchedAt, roundCache, coupleLists, roster, resultsAvailable }],
+    watchList: old.watchList.map(key),
+    results: (old.results || []).map((result) => ({ ...result, query: key(result.query) })),
+    collapsed: old.collapsed?.map(key),
+    customOrder: old.customOrder?.map(key),
+    fetchedAt: old.fetchedAt || null,
+    changedCount: old.changedCount || 0,
+  };
+}
+
+function watchKey(eventId, query) {
+  return `${eventId}/${query}`;
+}
+
+// Event IDs are numbers, and a query on its own (a bib, or "name:…") never starts with one and a slash.
+function keyEvent(key) {
+  return (String(key).match(/^(\d+)\//) || [])[1] || '';
+}
+
+function keyQuery(key) {
+  const match = String(key).match(/^\d+\/([^]*)$/);
+  return match ? match[1] : String(key);
+}
+
+function eventOf(eventId) {
+  return state?.events.find((event) => event.eventId === String(eventId)) || null;
+}
+
+function eventTitleOf(event) {
+  return event?.eventTitle || `Event #${event?.eventId}`;
+}
+
+function hasManyEvents() {
+  return (state?.events.length || 0) > 1;
+}
+
+// Each event has a colour, so its people can be told apart at a glance.
+function eventColor(eventId) {
+  const index = Math.max(0, (state?.events || []).findIndex((event) => event.eventId === String(eventId)));
+  return `var(--event-${(index % 4) + 1})`;
+}
+
+// The event a person (or a list entry) belongs to, shown only when more than one is tracked.
+function eventTag(eventId, className = 'event-tag') {
+  if (!hasManyEvents()) return '';
+  return `<span class="${className}"><i class="event-dot" style="--event-color: ${eventColor(eventId)}" aria-hidden="true"></i><span class="event-title">${escapeHtml(eventTitleOf(eventOf(eventId)))}</span></span>`;
+}
+
+function eventsNameText() {
+  const titles = (state?.events || []).map(eventTitleOf);
+  return titles.length > 2 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles.join(' and ');
 }
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-// Display preferences outlive the event, so a reset keeps them.
+// Display preferences outlive the events, so a reset keeps them.
 const PREFS_KEY = 'comptracker-prefs';
 const SORT_ORDERS = ['added', 'recent', 'name', 'changed', 'custom'];
 let prefs = readPrefs();
@@ -225,12 +312,14 @@ function nameQuery(name) {
   return `${NAME_QUERY_PREFIX}${cleanName(name)}`;
 }
 
+// Both take a watch list key as well as a query within one event.
 function queryName(query) {
-  return String(query).startsWith(NAME_QUERY_PREFIX) ? String(query).slice(NAME_QUERY_PREFIX.length) : '';
+  const local = keyQuery(query);
+  return local.startsWith(NAME_QUERY_PREFIX) ? local.slice(NAME_QUERY_PREFIX.length) : '';
 }
 
 function bibLabel(query) {
-  return queryName(query) ? 'No bib' : `Bib ${query}`;
+  return queryName(query) ? 'No bib' : `Bib ${keyQuery(query)}`;
 }
 
 // Couple lists can spell a follower's name differently from their own registration (accents,
@@ -699,6 +788,7 @@ async function findNewBibs(eventId, queries) {
 
 // Moves a watch list entry to a new key wherever the watch list is kept, so the person keeps
 // their place, folded state and cached results. If `to` is watched already, `from` just goes.
+// Both are keys within the same event.
 function renameWatched(current, from, to) {
   // A person watched under both keeps the place of the entry that stays.
   const rename = (list) => list && (list.includes(to) ? list.filter((query) => query !== from) : list.map((query) => (query === from ? to : query)));
@@ -707,10 +797,12 @@ function renameWatched(current, from, to) {
   current.customOrder = rename(current.customOrder);
   // The competitor list loaded earlier still has them without a bib.
   const name = queryName(from);
-  if (name && current.roster) {
-    const people = current.roster.people.filter((person) => person.bib || personKey(person.name) !== personKey(name));
-    if (!people.some((person) => person.bib === to)) people.push({ bib: to, name });
-    current.roster = { ...current.roster, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
+  const event = current.events.find((item) => item.eventId === keyEvent(from));
+  const bib = keyQuery(to);
+  if (name && event?.roster) {
+    const people = event.roster.people.filter((person) => person.bib || personKey(person.name) !== personKey(name));
+    if (!people.some((person) => person.bib === bib)) people.push({ bib, name });
+    event.roster = { ...event.roster, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
   }
   const results = current.results || [];
   current.results = results.some((result) => result.query === to)
@@ -828,32 +920,39 @@ async function runRefresh() {
     return;
   }
   setRefreshing(true);
+  // Only events with someone watched are asked for anything.
+  const events = current.events.filter((event) => current.watchList.some((key) => keyEvent(key) === event.eventId));
+  const keysOf = (event, list) => list.filter((key) => keyEvent(key) === event.eventId);
   // Without the round list people still load, just without the rounds they are out of.
-  const roundsRequest = fetchEventRounds(current.eventId).catch(() => null);
+  const roundsRequests = new Map(events.map((event) => [event.eventId, fetchEventRounds(event.eventId).catch(() => null)]));
   const switched = [];
   if (current.watchList.some(queryName)) {
     setStatus('Checking for new bibs…');
-    const newBibs = await findNewBibs(current.eventId, current.watchList).catch(() => new Map());
+    const found = await Promise.all(events.map((event) => findNewBibs(event.eventId, keysOf(event, current.watchList).map(keyQuery))
+      .catch(() => new Map())
+      .then((newBibs) => [event, newBibs])));
     if (state !== current) {
       setRefreshing(false);
       return;
     }
-    newBibs.forEach((bib, query) => {
-      if (!current.watchList.includes(query)) return;
-      renameWatched(current, query, bib);
-      if (pendingRemoval === query) pendingRemoval = bib;
+    found.forEach(([event, newBibs]) => newBibs.forEach((bib, query) => {
+      const from = watchKey(event.eventId, query);
+      const to = watchKey(event.eventId, bib);
+      if (!current.watchList.includes(from)) return;
+      renameWatched(current, from, to);
+      if (pendingRemoval === from) pendingRemoval = to;
       // An open reorder sheet saves its items' keys on the next move.
       [...elements.reorderList.children].forEach((item) => {
-        if (item.dataset.query !== query) return;
-        if ([...elements.reorderList.children].some((other) => other.dataset.query === bib)) item.remove();
+        if (item.dataset.query !== from) return;
+        if ([...elements.reorderList.children].some((other) => other.dataset.query === to)) item.remove();
         else {
-          item.dataset.query = bib;
-          item.querySelector('.reorder-name small').textContent = bibLabel(bib);
+          item.dataset.query = to;
+          item.querySelector('.reorder-name small').innerHTML = reorderDetail(to);
         }
       });
       numberReorderItems();
       switched.push(`${queryName(query)} got bib ${bib}`);
-    });
+    }));
     if (switched.length) {
       saveState();
       renderAll();
@@ -863,79 +962,46 @@ async function runRefresh() {
   const watchList = [...current.watchList];
   setStatus(`Refreshing ${watchList.length} ${watchList.length === 1 ? 'person' : 'people'}…`);
   try {
-    const eventRounds = await roundsRequest;
-    const infos = new Map();
-    const settled = await Promise.allSettled(watchList.map((query) => fetchParticipant(current.eventId, query, eventRounds || [], infos)));
-    const previousResults = current.results || [];
-    let loaded = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
-    // Without the round list no couple list is read, so people watched by name weren't looked for.
-    let couplesFailed = !eventRounds?.length && watchList.some(queryName);
-    let coupleCache = current.coupleLists;
-    let couplePages = new Map();
-    let coupleHeatLists = new Map();
-    if (loaded.length) {
-      setStatus('Checking couple competitions…');
-      let couples = null;
-      try {
-        // An empty round list (a glitch, as the people loaded do have rounds) would drop every couple competition.
-        couples = eventRounds?.length ? await fetchCoupleLists(eventRounds, current.coupleLists) : null;
-      } catch (error) {
-        couplesFailed = true;
-      }
-      if (couples) {
-        coupleCache = couples.cache;
-        couplePages = couples.pages;
-        coupleHeatLists = couples.heatLists;
-      }
-      // Without the couple lists, the couple competitions found before are kept as they were.
-      const added = await addCoupleCompetitions(current.eventId, eventRounds || [], couples?.lists || null, loaded, previousResults, { infos, pages: couplePages, heatLists: coupleHeatLists });
-      loaded = added.participants;
-      couplesFailed = couplesFailed || added.failed;
-    }
-    const loadedByQuery = new Map(loaded.map((participant) => [participant.query, participant]));
-    const resultsAvailable = eventRounds ? eventRounds.some((round) => round.results_published) : Boolean(current.resultsAvailable);
-    let resultPages = null;
-    let resultsFailed = resultsAvailable && !eventRounds;
-    if (resultsAvailable && eventRounds && loaded.length) {
-      setStatus('Loading results…');
-      try {
-        const fetched = await fetchResultPages(eventRounds, loaded, couplePages);
-        resultPages = fetched.pages;
-        resultsFailed = fetched.failed > 0;
-      } catch (error) {
-        resultsFailed = true;
-      }
-    }
-    // The event was reset (or replaced) while we were waiting; drop these results.
+    const outcomes = await Promise.all(events.map((event) => refreshEvent(event, keysOf(event, watchList).map(keyQuery), roundsRequests.get(event.eventId), current.results || [])));
+    // The events were reset (or replaced) while we were waiting; drop these results.
     if (state !== current) return;
     const fetchedAt = new Date().toISOString();
     let changedCount = 0;
-    const results = settled.map((item, index) => {
-      const query = watchList[index];
-      const oldResult = previousResults.find((result) => result.query === query);
-      if (item.status === 'fulfilled') {
-        const participant = attachResults(loadedByQuery.get(query) || item.value, resultPages, oldResult);
-        const changed = Boolean(oldResult && !oldResult.neverLoaded && !sameParticipant(oldResult, participant));
-        if (changed) changedCount += 1;
-        // When this person's info last changed, for the "Most recent changes" order.
-        return { ...participant, changed, changedAt: changed ? fetchedAt : oldResult?.changedAt || null };
+    let failed = 0;
+    let resultsFailed = false;
+    let couplesFailed = false;
+    const results = outcomes.flatMap((outcome) => {
+      const { event, queries, settled, loadedByQuery, resultPages, previousResults } = outcome;
+      failed += settled.filter((item) => item.status === 'rejected').length;
+      resultsFailed = resultsFailed || outcome.resultsFailed;
+      couplesFailed = couplesFailed || outcome.couplesFailed;
+      event.resultsAvailable = outcome.resultsAvailable;
+      event.coupleLists = outcome.coupleCache;
+      if (outcome.eventRounds) {
+        event.rounds = outcome.eventRounds.map(slimRound);
+        event.roundsFetchedAt = fetchedAt;
       }
-      return oldResult
-        ? { ...oldResult, changed: false, error: item.reason.message }
-        : { query, name: query, competitions: [], neverLoaded: true, changed: false, error: item.reason.message };
+      return settled.map((item, index) => {
+        const query = queries[index];
+        const key = watchKey(event.eventId, query);
+        const oldResult = previousResults.find((result) => result.query === query);
+        if (item.status === 'fulfilled') {
+          const participant = attachResults(loadedByQuery.get(query) || item.value, resultPages, oldResult);
+          const changed = Boolean(oldResult && !oldResult.neverLoaded && !sameParticipant(oldResult, participant));
+          if (changed) changedCount += 1;
+          // When this person's info last changed, for the "Most recent changes" order.
+          return { ...participant, query: key, changed, changedAt: changed ? fetchedAt : oldResult?.changedAt || null };
+        }
+        return oldResult
+          ? { ...oldResult, query: key, changed: false, error: item.reason.message }
+          : { query: key, name: query, competitions: [], neverLoaded: true, changed: false, error: item.reason.message };
+      });
     }).filter((result) => current.watchList.includes(result.query));
     current.results = results;
     current.changedCount = changedCount;
-    current.resultsAvailable = resultsAvailable;
-    current.coupleLists = coupleCache;
-    if (eventRounds) {
-      current.rounds = eventRounds.map(slimRound);
-      current.roundsFetchedAt = new Date().toISOString();
-    }
     current.fetchedAt = fetchedAt;
     saveState();
     renderAll();
-    const failed = settled.filter((item) => item.status === 'rejected').length;
     let resultsNote = resultsFailed ? ' Some competition results could not be loaded; cached results are shown where available.' : '';
     if (couplesFailed) resultsNote += ' Some couple competitions (Strictly, routines) could not be checked for followers; what was found before is shown.';
     if (switched.length) resultsNote += ` ${switched.join(', ')}.`;
@@ -948,6 +1014,59 @@ async function runRefresh() {
   } finally {
     setRefreshing(false);
   }
+}
+
+// Loads one event's watched people (`queries`, its bibs and "name:" entries), their couple
+// competitions and results. Works on the event's own queries throughout, so results from before
+// (`previousResults`, kept under watch list keys) are handed over the same way.
+async function refreshEvent(event, queries, roundsRequest, previous) {
+  const eventId = event.eventId;
+  const previousResults = previous.filter((result) => keyEvent(result.query) === eventId).map((result) => ({ ...result, query: keyQuery(result.query) }));
+  const eventRounds = await roundsRequest;
+  const infos = new Map();
+  const settled = await Promise.allSettled(queries.map((query) => fetchParticipant(eventId, query, eventRounds || [], infos)));
+  let loaded = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
+  // Without the round list no couple list is read, so people watched by name weren't looked for.
+  let couplesFailed = !eventRounds?.length && queries.some(queryName);
+  let coupleCache = event.coupleLists;
+  let couplePages = new Map();
+  let coupleHeatLists = new Map();
+  if (loaded.length) {
+    setStatus('Checking couple competitions…');
+    let couples = null;
+    try {
+      // An empty round list (a glitch, as the people loaded do have rounds) would drop every couple competition.
+      couples = eventRounds?.length ? await fetchCoupleLists(eventRounds, event.coupleLists) : null;
+    } catch (error) {
+      couplesFailed = true;
+    }
+    if (couples) {
+      coupleCache = couples.cache;
+      couplePages = couples.pages;
+      coupleHeatLists = couples.heatLists;
+    }
+    // Without the couple lists, the couple competitions found before are kept as they were.
+    const added = await addCoupleCompetitions(eventId, eventRounds || [], couples?.lists || null, loaded, previousResults, { infos, pages: couplePages, heatLists: coupleHeatLists });
+    loaded = added.participants;
+    couplesFailed = couplesFailed || added.failed;
+  }
+  const resultsAvailable = eventRounds ? eventRounds.some((round) => round.results_published) : Boolean(event.resultsAvailable);
+  let resultPages = null;
+  let resultsFailed = resultsAvailable && !eventRounds;
+  if (resultsAvailable && eventRounds && loaded.length) {
+    setStatus('Loading results…');
+    try {
+      const fetched = await fetchResultPages(eventRounds, loaded, couplePages);
+      resultPages = fetched.pages;
+      resultsFailed = fetched.failed > 0;
+    } catch (error) {
+      resultsFailed = true;
+    }
+  }
+  return {
+    event, queries, settled, previousResults, eventRounds, resultsAvailable, coupleCache, resultPages, resultsFailed, couplesFailed,
+    loadedByQuery: new Map(loaded.map((participant) => [participant.query, participant])),
+  };
 }
 
 function scheduleChangedIndicatorReset() {
@@ -985,7 +1104,7 @@ function sortedResults(results) {
   }
 }
 
-// The order the user arranged by hand (`state.customOrder`, per event). People added since
+// The order the user arranged by hand (`state.customOrder`). People added since
 // follow at the end, in the order they were added.
 function customOrder() {
   const watchList = state?.watchList || [];
@@ -1022,7 +1141,7 @@ function renderResults() {
     <article class="participant${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}" data-person="${escapeHtml(participant.query)}">
       <button class="swipe-delete" type="button" data-swipe-delete="${escapeHtml(participant.query)}" tabindex="-1" aria-hidden="true">${TRASH_ICON}</button>
       <div class="swipe-track">
-      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button></h2>${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
+      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button>${eventTag(keyEvent(participant.query), 'participant-event')}</h2>${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
       <div id="${bodyId}" class="participant-body panel">${renderParticipantBody(participant, collapsed)}</div>
       </div>
     </article>`;
@@ -1060,8 +1179,17 @@ function updateCollapseAllButton() {
   elements.collapseAll.textContent = allCollapsed() ? 'Expand all' : 'Collapse all';
 }
 
+// Round IDs are unique across scoring.dance, so a round is found in whichever event has it.
 function roundInfo(roundId) {
-  return (state?.rounds || []).find((round) => round.id === String(roundId)) || null;
+  for (const event of state?.events || []) {
+    const round = (event.rounds || []).find((item) => item.id === String(roundId));
+    if (round) return round;
+  }
+  return null;
+}
+
+function eventForRound(roundId) {
+  return (state?.events || []).find((event) => (event.rounds || []).some((round) => round.id === String(roundId))) || null;
 }
 
 function renderParticipantBody(participant, collapsed) {
@@ -1151,7 +1279,7 @@ function renderParticipantResults(participant) {
   const competitions = (participant.competitions || []).filter((competition) => competition.rounds.some((round) => round.status === 'in'));
   const body = competitions.map((competition) => renderCompetitionResults(competition, participant)).join('') || '<p class="participant-error">No competition details found.</p>';
   return `<article class="participant" data-focus-key="${escapeHtml(participant.query)}">
-      <header class="participant-header"><h2 class="participant-name">${escapeHtml(participant.name)}</h2><span class="bib">${escapeHtml(bibLabel(participant.query))}</span></header>
+      <header class="participant-header"><h2 class="participant-name">${escapeHtml(participant.name)}${eventTag(keyEvent(participant.query), 'participant-event')}</h2><span class="bib">${escapeHtml(bibLabel(participant.query))}</span></header>
       <div class="participant-body panel">${body}</div>
     </article>`;
 }
@@ -1209,8 +1337,10 @@ function renderAll() {
   renderResults();
   // Judges' scores are shown per watched person, so there is nothing to open until someone is added.
   const hasPeople = (state?.watchList || []).length > 0;
-  elements.showResults.hidden = !(hasPeople && (state?.resultsAvailable || hasAnyResults()));
+  elements.showResults.hidden = !(hasPeople && ((state?.events || []).some((event) => event.resultsAvailable) || hasAnyResults()));
   elements.roundsTabLabel.textContent = roundsTitleText();
+  if (state) elements.eventLabel.textContent = eventLabelText();
+  if (elements.eventsDialog.open) renderEventsDialog();
   if (!elements.resultsView.hidden) renderResultsView();
   if (!elements.roundsView.hidden) renderRoundsView();
   if (!elements.favouritesView.hidden) renderFavourites();
@@ -1230,13 +1360,14 @@ function formatTime(value, short = false) {
 let addTab = 'bib';
 let rosterLoading = false;
 let rosterError = '';
-let rosterIndex = { roster: null, entries: [] };
+let rosterIndex = { rosters: [], entries: [] };
 const MAX_SUGGESTIONS = 8;
 
 function openAddDialog() {
   elements.personQuery.value = '';
   elements.nameQuery.value = '';
   rosterError = '';
+  setAddNote('');
   renderRosterStatus();
   renderNameSuggestions();
   elements.addDialog.showModal();
@@ -1249,50 +1380,134 @@ function selectAddTab(tab) {
   elements.addForm.hidden = tab !== 'bib';
   elements.nameForm.hidden = tab !== 'name';
   if (tab === 'bib') elements.personQuery.focus();
-  else (state?.roster ? elements.nameQuery : elements.rosterButton).focus();
+  else (loadedRosters().length ? elements.nameQuery : elements.rosterButton).focus();
 }
 
-// Whether a watch list entry already stands for this person. Name entries compare as names,
-// so a competitor list reloaded with other spacing or accents doesn't add them twice, nor add
-// someone by name whose bib is watched. (A competitor list never has a person without a bib
-// who shares a name with someone with one, unless it was loaded before they got their bib.)
-function isWatched(query, personName = '') {
-  const name = queryName(query) || personName;
-  if (state.watchList.includes(query)) return true;
+function setAddNote(message) {
+  elements.addFormNote.textContent = message;
+  elements.addFormNote.hidden = !message;
+}
+
+// Whether a watch list entry already stands for this person at their event. Name entries compare
+// as names, so a competitor list reloaded with other spacing or accents doesn't add them twice,
+// nor add someone by name whose bib is watched. (A competitor list never has a person without a
+// bib who shares a name with someone with one, unless it was loaded before they got their bib.)
+function isWatched(key, personName = '') {
+  const eventId = keyEvent(key);
+  const sameEvent = state.watchList.filter((item) => keyEvent(item) === eventId);
+  if (sameEvent.includes(key)) return true;
+  const name = queryName(key) || personName;
   if (!name) return false;
   // Someone with a bib is watched by name until the next refresh switches the entry.
-  if (!queryName(query)) return state.watchList.some((item) => queryName(item) && personKey(queryName(item)) === personKey(name));
+  if (!queryName(key)) return sameEvent.some((item) => queryName(item) && personKey(queryName(item)) === personKey(name));
   const nameOf = (item) => queryName(item) || state.results?.find((result) => result.query === item)?.name || '';
-  return state.watchList.some((item) => personKey(nameOf(item)) === personKey(name));
+  return sameEvent.some((item) => personKey(nameOf(item)) === personKey(name));
 }
 
-function addToWatchList(query) {
+function addToWatchList(key) {
   elements.addDialog.close();
-  if (!query) return;
-  if (isWatched(query)) {
-    setStatus(`${queryName(query) || `Bib ${query}`} is already on your watch list.`);
+  if (!key) return;
+  if (isWatched(key)) {
+    setStatus(`${queryName(key) || bibLabel(key)} is already on your watch list.`);
     return;
   }
-  state.watchList.push(query);
+  state.watchList.push(key);
   saveState();
   openDashboard();
   refreshResults();
 }
 
+// With one event a bib is added straight away (a wrong one shows as an error on its card). With
+// more, the bib is looked up at each: it is added for the event that has it, and if several do,
+// the user picks, seeing who it is at each.
+let bibLookup = 0;
+
+async function addBib(bib) {
+  if (!bib) return;
+  if (!hasManyEvents()) {
+    addToWatchList(watchKey(state.events[0].eventId, bib));
+    return;
+  }
+  const lookup = ++bibLookup;
+  const current = state;
+  setAddNote('');
+  setBibLookupBusy(true);
+  const lookups = await Promise.all(current.events.map(async (event) => {
+    try {
+      const info = await apiGet('participant.info', { event: event.eventId, bib });
+      return { event, name: cleanName(info?.name) || `Bib ${bib}` };
+    } catch (error) {
+      return error.code === API_PARTICIPANT_NOT_FOUND ? null : { event, error };
+    }
+  }));
+  if (lookup !== bibLookup) return;
+  setBibLookupBusy(false);
+  if (state !== current || !elements.addDialog.open) return;
+  const found = lookups.filter((item) => item && !item.error);
+  const failed = lookups.filter((item) => item?.error);
+  // Only added without asking when every event answered: the bib may be someone at an event
+  // that couldn't be checked.
+  if (found.length === 1 && !failed.length) {
+    addToWatchList(watchKey(found[0].event.eventId, bib));
+    return;
+  }
+  if (found.length) {
+    elements.addDialog.close();
+    openChooseEventDialog(bib, found, failed);
+    return;
+  }
+  if (failed.length) {
+    setAddNote(`Could not look up bib ${bib} at ${failed.map((item) => eventTitleOf(item.event)).join(' and ')}. ${failed[0].error.message}`);
+    return;
+  }
+  setAddNote(`Bib ${bib} isn't registered at ${current.events.length === 2 ? 'either event' : 'any of your events'}.`);
+}
+
+function setBibLookupBusy(busy) {
+  elements.addBibSubmit.disabled = busy;
+  elements.addBibSubmit.classList.toggle('is-loading', busy);
+  elements.addBibSubmit.textContent = busy ? 'Looking up…' : 'Add person';
+}
+
+// `failed`: events where the bib couldn't be looked up.
+function openChooseEventDialog(bib, found, failed = []) {
+  elements.chooseEventEyebrow.textContent = `BIB ${bib}`;
+  const where = found.length === 1 ? `at ${eventTitleOf(found[0].event)}` : `at ${found.length === state.events.length && found.length === 2 ? 'both events' : `${found.length} of your events`}`;
+  const unchecked = failed.length ? ` Could not check ${failed.map((item) => eventTitleOf(item.event)).join(' and ')}: ${failed[0].error.message}` : '';
+  elements.chooseEventCopy.textContent = found.length === 1
+    ? `Bib ${bib} is ${found[0].name} ${where}.${unchecked} Add them anyway?`
+    : `Bib ${bib} is taken ${where}. Pick the person you want to watch.${unchecked}`;
+  elements.chooseEventList.innerHTML = found.map(({ event, name }) => {
+    const key = watchKey(event.eventId, bib);
+    const tracked = isWatched(key, name);
+    return `<button class="suggestion choice" type="button" data-query="${escapeHtml(key)}"${tracked ? ' disabled' : ''}><span class="suggestion-name">${escapeHtml(name)}${eventTag(event.eventId, 'suggestion-event')}</span>${tracked ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">#${escapeHtml(bib)}</span></button>`;
+  }).join('');
+  elements.chooseEventDialog.showModal();
+}
+
+function loadedRosters() {
+  return (state?.events || []).filter((event) => event.roster);
+}
+
 function renderRosterStatus() {
-  const roster = state?.roster;
+  const events = state?.events || [];
+  const loaded = loadedRosters();
+  const missing = events.filter((event) => !event.roster);
   elements.rosterButton.disabled = rosterLoading;
   elements.rosterButton.classList.toggle('is-loading', rosterLoading);
-  elements.rosterButtonLabel.textContent = rosterLoading ? 'Loading…' : roster ? 'Reload' : 'Load competitor list';
-  elements.nameSearch.hidden = !roster;
+  elements.rosterButtonLabel.textContent = rosterLoading ? 'Loading…' : loaded.length ? 'Reload' : 'Load competitor list';
+  elements.nameSearch.hidden = !loaded.length;
   let copy;
   if (rosterLoading) copy = 'Loading the name and bib of everyone competing from scoring.dance…';
-  else if (roster) {
-    const count = roster.people.length;
-    copy = `${count} competitor${count === 1 ? '' : 's'} · loaded ${formatTime(roster.fetchedAt)}`;
-    if (roster.partial) copy += ` No start lists are public yet, so only the first ${ROSTER_SEARCH_LIMIT} registered people are included.`;
-  } else copy = 'Load everyone\'s name and bib from scoring.dance to search by name.';
-  elements.rosterCopy.textContent = rosterError ? `${rosterError} ${roster ? 'The list loaded earlier is still used.' : ''}`.trim() : copy;
+  else if (loaded.length) {
+    const count = loaded.reduce((sum, event) => sum + event.roster.people.length, 0);
+    const oldest = loaded.map((event) => event.roster.fetchedAt).sort()[0];
+    copy = `${count} competitor${count === 1 ? '' : 's'}${events.length > 1 ? ` at ${loaded.length === 1 ? eventTitleOf(loaded[0]) : `${loaded.length} events`}` : ''} · loaded ${formatTime(oldest)}`;
+    const partial = loaded.filter((event) => event.roster.partial);
+    if (partial.length) copy += ` No start lists are public yet${events.length > 1 ? ` at ${partial.map(eventTitleOf).join(' and ')}` : ''}, so only the first ${ROSTER_SEARCH_LIMIT} registered people are included.`;
+    if (missing.length) copy += ` Reload to add ${missing.map(eventTitleOf).join(' and ')}.`;
+  } else copy = `Load everyone's name and bib from scoring.dance to search by name${events.length > 1 ? ' at all your events' : ''}.`;
+  elements.rosterCopy.textContent = rosterError ? `${rosterError} ${loaded.length ? 'The list loaded earlier is still used.' : ''}`.trim() : copy;
   elements.rosterCopy.classList.toggle('is-error', Boolean(rosterError));
   renderFavouritesBanner();
 }
@@ -1306,24 +1521,32 @@ function loadRoster() {
   return rosterRequest;
 }
 
+// Loads the competitor list of every event at once.
 async function fetchAndStoreRoster() {
   const current = state;
+  const events = [...current.events];
   rosterLoading = true;
   rosterError = '';
   renderRosterStatus();
   try {
-    const roster = await fetchRoster(current.eventId);
+    const settled = await Promise.allSettled(events.map((event) => fetchRoster(event.eventId)));
     if (state !== current) return;
-    current.roster = roster;
+    const failed = [];
+    settled.forEach((item, index) => {
+      if (item.status === 'fulfilled') events[index].roster = item.value;
+      else failed.push([events[index], item.reason]);
+    });
     saveState();
-  } catch (error) {
-    rosterError = `Could not load the competitor list. ${error.message}`;
+    if (failed.length) {
+      const where = events.length > 1 ? ` of ${failed.map(([event]) => eventTitleOf(event)).join(' and ')}` : '';
+      rosterError = `Could not load the competitor list${where}. ${failed[0][1].message}`;
+    }
   } finally {
     rosterLoading = false;
     if (state) {
       renderRosterStatus();
       renderNameSuggestions();
-      if (state.roster && elements.addDialog.open && addTab === 'name') elements.nameQuery.focus();
+      if (loadedRosters().length && elements.addDialog.open && addTab === 'name') elements.nameQuery.focus();
       if (elements.bulkDialog.open) renderBulkDialog();
     }
   }
@@ -1354,15 +1577,21 @@ function indexName(name) {
   return { key, starts, ends };
 }
 
-// What adding a competitor puts on the watch list: their bib, or their name if they have none.
+// What adding a competitor puts on the watch list: their bib, or their name if they have none,
+// at the event whose competitor list they come from.
 function rosterQuery(person) {
-  return person.bib || nameQuery(person.name);
+  return watchKey(person.eventId, person.bib || nameQuery(person.name));
+}
+
+// Everyone on the loaded competitor lists, each with the event they compete at.
+function rosterPeople(event) {
+  return (event.roster?.people || []).map((person) => ({ ...person, eventId: event.eventId }));
 }
 
 function rosterEntries() {
-  const roster = state?.roster || null;
-  if (rosterIndex.roster !== roster) {
-    rosterIndex = { roster, entries: (roster?.people || []).map((person) => ({ ...person, ...indexName(person.name) })) };
+  const rosters = (state?.events || []).map((event) => event.roster || null);
+  if (rosters.length !== rosterIndex.rosters.length || rosters.some((roster, index) => roster !== rosterIndex.rosters[index])) {
+    rosterIndex = { rosters, entries: (state?.events || []).flatMap(rosterPeople).map((person) => ({ ...person, ...indexName(person.name) })) };
   }
   return rosterIndex.entries;
 }
@@ -1410,20 +1639,21 @@ function highlightName(name, ranges) {
 
 function renderNameSuggestions() {
   const query = elements.nameQuery.value.trim();
-  const matches = state?.roster && query ? matchRoster(query) : [];
-  if (!state?.roster || !query) {
+  const hasRoster = loadedRosters().length > 0;
+  if (!hasRoster || !query) {
     elements.nameSuggestions.innerHTML = '';
     return;
   }
+  const matches = matchRoster(query);
   if (!matches.length) {
     elements.nameSuggestions.innerHTML = `<p class="suggestions-empty">No competitor matches “${escapeHtml(query)}”.</p>`;
     return;
   }
   const more = matches.length - MAX_SUGGESTIONS;
   elements.nameSuggestions.innerHTML = matches.slice(0, MAX_SUGGESTIONS).map(({ entry, ranges }) => {
-    const query = rosterQuery(entry);
-    const tracked = isWatched(query, entry.name);
-    return `<button class="suggestion" type="button" data-query="${escapeHtml(query)}"><span class="suggestion-name">${highlightName(entry.name, ranges)}</span>${tracked ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${entry.bib ? `#${escapeHtml(entry.bib)}` : 'No bib'}</span></button>`;
+    const key = rosterQuery(entry);
+    const tracked = isWatched(key, entry.name);
+    return `<button class="suggestion" type="button" data-query="${escapeHtml(key)}"><span class="suggestion-name">${highlightName(entry.name, ranges)}${eventTag(entry.eventId, 'suggestion-event')}</span>${tracked ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${entry.bib ? `#${escapeHtml(entry.bib)}` : 'No bib'}</span></button>`;
   }).join('') + (more > 0 ? `<p class="suggestions-empty">${more} more. Keep typing to narrow it down.</p>` : '');
 }
 
@@ -1431,12 +1661,13 @@ let liveEventsRequest = 0;
 
 async function loadLiveEvents() {
   const request = ++liveEventsRequest;
+  const adding = Boolean(state);
   elements.liveEvents.innerHTML = '<p class="live-events-note is-loading">Loading current events…</p>';
   let markup;
   try {
     const events = await fetchLiveEvents();
     markup = events.length
-      ? events.map(renderLiveEvent).join('')
+      ? events.map((event) => renderLiveEvent(event, adding && Boolean(eventOf(event.id)))).join('')
       : '<p class="live-events-note">No events have lists open right now.</p>';
   } catch (error) {
     markup = '<p class="live-events-note">Could not load current events from scoring.dance. You can still enter an event ID below.</p>';
@@ -1444,45 +1675,99 @@ async function loadLiveEvents() {
   if (request === liveEventsRequest) elements.liveEvents.innerHTML = markup;
 }
 
-function renderLiveEvent(event) {
+// `tracked`: the event is already on the watch list (when adding another one).
+function renderLiveEvent(event, tracked = false) {
   const meta = [event.dates, event.place].filter(Boolean).map(escapeHtml).join(' · ');
-  return `<button class="live-event" type="button" data-event-id="${escapeHtml(event.id)}" data-event-title="${escapeHtml(event.name)}">
+  return `<button class="live-event" type="button" data-event-id="${escapeHtml(event.id)}" data-event-title="${escapeHtml(event.name)}"${tracked ? ' disabled' : ''}>
       <span class="live-event-copy"><strong class="live-event-name">${escapeHtml(event.name)}</strong><span class="live-event-meta">${meta ? `${meta} · ` : ''}#${escapeHtml(event.id)}</span></span>
-      <span class="live-event-arrow" aria-hidden="true">→</span>
+      ${tracked ? '<span class="live-event-tag">Tracking</span>' : '<span class="live-event-arrow" aria-hidden="true">→</span>'}
     </button>`;
 }
 
-function startEvent(eventId, eventTitle) {
-  state = { version: 1, eventId, eventTitle, watchList: [], results: [], fetchedAt: null, changedCount: 0 };
-  pendingEvent = null;
-  saveState();
-  openDashboard();
-  window.scrollTo(0, 0);
+function newEvent(eventId, eventTitle) {
+  return { eventId: String(eventId), eventTitle, rounds: null, roundsFetchedAt: null, roundCache: {}, coupleLists: {}, roster: null, resultsAvailable: false };
 }
 
-function openSetup() {
-  showView('setup', 'setup');
+// The first event starts the watch list; any later one joins it.
+function startEvent(eventId, eventTitle) {
+  pendingEvent = null;
+  if (!state) {
+    state = { version: 2, events: [newEvent(eventId, eventTitle)], watchList: [], results: [], fetchedAt: null, changedCount: 0 };
+    saveState();
+    openDashboard();
+    window.scrollTo(0, 0);
+    return;
+  }
+  const known = eventOf(eventId);
+  if (!known) {
+    state.events.push(newEvent(eventId, eventTitle));
+    saveState();
+  }
+  const message = known
+    ? `You already track ${eventTitleOf(known)}.`
+    : `Now tracking ${eventTitle || `event #${eventId}`} as well. Tap + to add people there.`;
+  const done = () => {
+    window.scrollTo(0, 0);
+    setStatus(message, 'info', currentPage() === 'rounds' ? elements.roundsStatus : elements.status);
+  };
+  // Back to the page the event was added from, so the picker leaves no step in the history.
+  if (currentPage() === 'add-event' && history.state?.from) {
+    window.addEventListener('popstate', done, { once: true });
+    history.back();
+    return;
+  }
+  history.replaceState(null, '', `${location.pathname}${location.search}`);
+  route();
+  done();
+}
+
+// `adding`: picking another event for an existing watch list, rather than the first one.
+function openSetup(adding = false) {
+  eventLookup += 1;
+  showView('setup', adding ? null : 'setup');
+  elements.setup.classList.toggle('is-adding', adding);
+  elements.setupBack.hidden = !adding;
+  elements.setupEyebrow.textContent = adding ? 'ADD AN EVENT' : 'CompTracker';
+  elements.setupTitle.textContent = adding ? 'Track another event.' : 'Keep an eye on your friends.';
+  elements.setupLede.textContent = adding
+    ? 'Its people join the same watch list, and one refresh updates everything.'
+    : 'Save an event once, then pull the latest results whenever you need them.';
+  elements.eventPreviewCopy.textContent = adding
+    ? "Add this event's people to the same watch list."
+    : elements.eventPreviewCopy.dataset.defaultText || elements.eventPreviewCopy.textContent;
+  setStatus('', 'info', elements.setupStatus);
   loadLiveEvents();
 }
+elements.eventPreviewCopy.dataset.defaultText = elements.eventPreviewCopy.textContent;
+elements.setupBack.addEventListener('click', () => goBack());
 
 elements.liveEvents.addEventListener('click', (event) => {
   const button = event.target.closest('[data-event-id]');
-  if (button) startEvent(button.dataset.eventId, button.dataset.eventTitle);
+  if (button && !button.disabled) startEvent(button.dataset.eventId, button.dataset.eventTitle);
 });
+
+// Leaving the setup page (or opening it again) drops an event lookup still under way.
+let eventLookup = 0;
 
 elements.setupForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const eventId = normalizeQuery(elements.eventId.value);
+  const lookup = ++eventLookup;
+  const stale = () => lookup !== eventLookup || elements.setup.hidden;
+  // "0393" is event 393, not another one.
+  const eventId = normalizeQuery(elements.eventId.value).replace(/^0+(?=\d)/, '');
   elements.findEventButton.disabled = true;
   elements.findEventButton.classList.add('is-loading');
   elements.findEventLabel.textContent = 'Finding event...';
   setStatus('Finding event…', 'info', elements.setupStatus);
   try {
-    pendingEvent = { eventId, eventTitle: await fetchEvent(eventId) };
+    const eventTitle = await fetchEvent(eventId);
+    if (stale()) return;
+    pendingEvent = { eventId, eventTitle };
     elements.eventPreviewTitle.textContent = pendingEvent.eventTitle;
     setStatus('', 'info', elements.setupStatus);
     elements.eventPreviewDialog.showModal();
   } catch (error) {
+    if (stale()) return;
     pendingEvent = null;
     setStatus(`Could not find that event. ${error.message}`, 'error', elements.setupStatus);
   } finally {
@@ -1507,13 +1792,76 @@ elements.addButton.addEventListener('click', openAddDialog);
 elements.closeAddDialog.addEventListener('click', () => elements.addDialog.close());
 function removePerson(query) {
   if (!state) return;
-  state.watchList = state.watchList.filter((item) => item !== query);
-  state.results = (state.results || []).filter((result) => result.query !== query);
-  state.collapsed = (state.collapsed || []).filter((item) => item !== query);
-  if (state.customOrder) state.customOrder = state.customOrder.filter((item) => item !== query);
+  const name = personName(query);
+  removeKeys((key) => key === query);
   saveState();
   renderAll();
-  setStatus(`${queryName(query) || query} removed from the watch list.`);
+  setStatus(`${name} removed from the watch list.`);
+}
+
+function removeKeys(matches) {
+  const keep = (key) => !matches(key);
+  state.watchList = state.watchList.filter(keep);
+  state.results = (state.results || []).filter((result) => keep(result.query));
+  state.collapsed = (state.collapsed || []).filter(keep);
+  if (state.customOrder) state.customOrder = state.customOrder.filter(keep);
+}
+
+// Removing the last event is the same as resetting.
+function removeEvent(eventId) {
+  if (!state) return;
+  if (state.events.length <= 1) {
+    resetEverything();
+    return;
+  }
+  const event = eventOf(eventId);
+  removeKeys((key) => keyEvent(key) === String(eventId));
+  state.events = state.events.filter((item) => item !== event);
+  if (state.roundsEventId === String(eventId)) delete state.roundsEventId;
+  saveState();
+  if (elements.eventsDialog.open) renderEventsDialog();
+  route();
+  setStatus(`${eventTitleOf(event)} removed.`, 'info', currentPage() === 'rounds' ? elements.roundsStatus : elements.status);
+}
+
+function resetEverything() {
+  localStorage.removeItem(STORAGE_KEY);
+  clearTimeout(changedIndicatorTimer);
+  state = null;
+  pendingEvent = null;
+  elements.eventsDialog.close();
+  elements.setupForm.reset();
+  elements.eventPreviewTitle.textContent = '';
+  if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
+  openSetup();
+}
+
+function eventPeopleCount(eventId) {
+  return state.watchList.filter((key) => keyEvent(key) === String(eventId)).length;
+}
+
+function renderEventsDialog() {
+  if (!state) return;
+  const many = state.events.length > 1;
+  elements.eventsCopy.textContent = many
+    ? 'Everyone you watch at these events shares one list and one refresh.'
+    : 'Add another event to watch people there in the same list.';
+  elements.eventsList.innerHTML = state.events.map((event) => {
+    const count = eventPeopleCount(event.eventId);
+    return `<li class="events-row"><i class="event-dot" style="--event-color: ${eventColor(event.eventId)}"></i><span class="events-row-copy"><strong>${escapeHtml(eventTitleOf(event))}</strong><span>#${escapeHtml(event.eventId)} · ${count} ${count === 1 ? 'person' : 'people'}</span></span>${many ? `<button class="icon-button events-remove" type="button" data-remove-event="${escapeHtml(event.eventId)}" aria-label="Remove ${escapeHtml(eventTitleOf(event))}">${TRASH_ICON}</button>` : ''}</li>`;
+  }).join('');
+}
+
+function openEventsDialog() {
+  renderEventsDialog();
+  elements.eventsDialog.showModal();
+}
+
+function openConfirm(title, copy, action) {
+  elements.confirmTitle.textContent = title;
+  elements.confirmCopy.textContent = copy;
+  elements.confirmAction.textContent = action;
+  elements.confirmDialog.showModal();
 }
 
 elements.results.addEventListener('click', (event) => {
@@ -1527,13 +1875,11 @@ elements.results.addEventListener('click', (event) => {
     return;
   }
   const query = removeButton.dataset.removeQuery;
-  const name = (state?.results || []).find((result) => result.query === query)?.name || query;
+  const name = personName(query);
   pendingRemoval = query;
   pendingSignOut = false;
-  elements.confirmTitle.textContent = `Remove ${name}?`;
-  elements.confirmCopy.textContent = 'This removes the person and their cached results from the watch list.';
-  elements.confirmAction.textContent = 'Remove person';
-  elements.confirmDialog.showModal();
+  pendingEventRemoval = null;
+  openConfirm(`Remove ${name}?`, 'This removes the person and their cached results from the watch list.', 'Remove person');
 });
 elements.sortSelect.addEventListener('change', () => {
   const next = elements.sortSelect.value;
@@ -1556,7 +1902,19 @@ elements.collapseAll.addEventListener('click', () => {
 });
 elements.addForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  addToWatchList(normalizeQuery(elements.personQuery.value));
+  addBib(normalizeQuery(elements.personQuery.value));
+});
+elements.personQuery.addEventListener('input', () => setAddNote(''));
+elements.addDialog.addEventListener('close', () => {
+  bibLookup += 1;
+  setBibLookupBusy(false);
+});
+elements.closeChooseEventDialog.addEventListener('click', () => elements.chooseEventDialog.close());
+elements.chooseEventList.addEventListener('click', (event) => {
+  const choice = event.target.closest('[data-query]');
+  if (!choice || choice.disabled) return;
+  elements.chooseEventDialog.close();
+  addToWatchList(choice.dataset.query);
 });
 elements.addTabs.forEach((tab) => tab.addEventListener('click', () => selectAddTab(tab.dataset.tab)));
 elements.rosterButton.addEventListener('click', loadRoster);
@@ -1571,14 +1929,31 @@ elements.nameForm.addEventListener('submit', (event) => {
   const first = elements.nameSuggestions.querySelector('[data-query]');
   if (first) addToWatchList(first.dataset.query);
 });
-elements.resetButtons.forEach((button) => button.addEventListener('click', () => {
+elements.eventsButtons.forEach((button) => button.addEventListener('click', openEventsDialog));
+elements.closeEventsDialog.addEventListener('click', () => elements.eventsDialog.close());
+elements.addEventButton.addEventListener('click', () => {
+  elements.eventsDialog.close();
+  navigate('#add-event', currentPage() === 'rounds' ? 'rounds' : 'dashboard');
+});
+elements.resetAllButton.addEventListener('click', () => {
   pendingRemoval = null;
   pendingSignOut = false;
-  elements.confirmTitle.textContent = 'Reset this event?';
-  elements.confirmCopy.textContent = 'This removes the saved event, watch list, and cached results from this device.';
-  elements.confirmAction.textContent = 'Reset everything';
-  elements.confirmDialog.showModal();
-}));
+  pendingEventRemoval = null;
+  openConfirm('Reset everything?', `This removes the saved event${state?.events.length > 1 ? 's' : ''}, watch list, and cached results from this device.`, 'Reset everything');
+});
+elements.eventsList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-remove-event]');
+  if (!button) return;
+  const target = eventOf(button.dataset.removeEvent);
+  if (!target) return;
+  const count = eventPeopleCount(target.eventId);
+  pendingRemoval = null;
+  pendingSignOut = false;
+  pendingEventRemoval = target.eventId;
+  openConfirm(`Remove ${eventTitleOf(target)}?`, count
+    ? `This removes the event and the ${count === 1 ? 'person' : `${count} people`} you watch there.`
+    : 'This removes the event from your watch list.', 'Remove event');
+});
 elements.closeConfirmDialog.addEventListener('click', () => elements.confirmDialog.close());
 elements.confirmForm.addEventListener('submit', (event) => {
   if (event.submitter?.value !== 'confirm') return;
@@ -1594,20 +1969,22 @@ elements.confirmForm.addEventListener('submit', (event) => {
     elements.confirmDialog.close();
     return;
   }
-  localStorage.removeItem(STORAGE_KEY);
-  clearTimeout(changedIndicatorTimer);
-  state = null;
-  pendingEvent = null;
+  if (pendingEventRemoval) {
+    const eventId = pendingEventRemoval;
+    pendingEventRemoval = null;
+    elements.confirmDialog.close();
+    removeEvent(eventId);
+    return;
+  }
   elements.confirmDialog.close();
-  elements.setupForm.reset();
-  elements.eventPreviewTitle.textContent = '';
-  setStatus('', 'info', elements.setupStatus);
-  if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
-  openSetup();
+  resetEverything();
 });
 
-function eventLabelText() {
-  return state.eventTitle ? `${state.eventTitle} · #${state.eventId}` : `#${state.eventId}`;
+// The nav bar's second line: the event, or with several the titles of all of them.
+function eventLabelText(event = null) {
+  if (event) return event.eventTitle ? `${event.eventTitle} · #${event.eventId}` : `#${event.eventId}`;
+  if (!state) return '';
+  return hasManyEvents() ? state.events.map(eventTitleOf).join(' + ') : eventLabelText(state.events[0]);
 }
 
 function openDashboard() {
@@ -1641,8 +2018,9 @@ function focusElement(container, key, fallback = '') {
 
 const roundLoads = new Map();
 const roundErrors = new Map();
-let roundsLoading = null;
-let roundsError = '';
+// Round list requests and their errors, by event.
+const roundsLoading = new Map();
+const roundsErrors = new Map();
 let roundsParams = new URLSearchParams();
 // The person to scroll to once the round's lists have loaded.
 let pendingRoundFocus = '';
@@ -1660,29 +2038,38 @@ function roundTime(iso) {
   return `${weekday} ${match[2]}`;
 }
 
-function loadRounds() {
-  if (roundsLoading || !state) return roundsLoading;
+// The event whose rounds the list shows: the one in the address, else the tab picked last.
+function roundsEvent() {
+  return eventOf(roundsParams.get('event')) || eventOf(state?.roundsEventId) || state?.events[0] || null;
+}
+
+function loadRounds(event = roundsEvent()) {
+  if (!state || !event) return Promise.resolve();
+  if (roundsLoading.has(event.eventId)) return roundsLoading.get(event.eventId);
   const current = state;
-  roundsError = '';
-  setRoundsRefreshing();
-  roundsLoading = fetchEventRounds(current.eventId)
+  roundsErrors.delete(event.eventId);
+  const request = fetchEventRounds(event.eventId)
     .then((rounds) => {
       if (state !== current) return;
-      current.rounds = rounds.map(slimRound);
-      current.roundsFetchedAt = new Date().toISOString();
+      event.rounds = rounds.map(slimRound);
+      event.roundsFetchedAt = new Date().toISOString();
       saveState();
     })
-    .catch((error) => { roundsError = `Could not load the rounds of this event. ${error.message}`; })
+    .catch((error) => { roundsErrors.set(event.eventId, `Could not load the rounds of ${hasManyEvents() ? eventTitleOf(event) : 'this event'}. ${error.message}`); })
     .finally(() => {
-      roundsLoading = null;
+      roundsLoading.delete(event.eventId);
       setRoundsRefreshing();
       if (state === current && !elements.roundsView.hidden) {
         renderRoundsView();
+        // Only once the round list is in: without it loadRoundDetail would ask for it again,
+        // and a failing request would then repeat without end.
         const roundId = roundsParams.get('round');
-        if (roundId) loadRoundDetail(roundId);
+        if (roundId && event.rounds) loadRoundDetail(roundId);
       }
     });
-  return roundsLoading;
+  roundsLoading.set(event.eventId, request);
+  setRoundsRefreshing();
+  return request;
 }
 
 function wantedRoundKind(roundId) {
@@ -1693,19 +2080,20 @@ function wantedRoundKind(roundId) {
 // already on this device is used, so opening a round does not hit scoring.dance again.
 function loadRoundDetail(roundId, force = false) {
   if (!state || roundLoads.has(roundId)) return;
-  if (!state.rounds) {
-    loadRounds();
+  const event = eventForRound(roundId) || roundsEvent();
+  if (!event.rounds) {
+    loadRounds(event);
     return;
   }
   const kind = wantedRoundKind(roundId);
-  const cached = state.roundCache?.[roundId];
+  const cached = event.roundCache?.[roundId];
   if (!force && cached?.kind === kind) return;
   const current = state;
   roundErrors.delete(roundId);
   const request = (kind === 'results' ? fetchRoundResults(roundId) : fetchMarshalList(roundId))
     .then((data) => {
       if (state !== current) return;
-      current.roundCache = { ...(current.roundCache || {}), [roundId]: { kind, fetchedAt: new Date().toISOString(), data } };
+      event.roundCache = { ...(event.roundCache || {}), [roundId]: { kind, fetchedAt: new Date().toISOString(), data } };
       saveState();
     })
     .catch((error) => roundErrors.set(roundId, error.message))
@@ -1719,7 +2107,7 @@ function loadRoundDetail(roundId, force = false) {
 }
 
 function setRoundsRefreshing() {
-  const busy = Boolean(roundsLoading || roundLoads.size);
+  const busy = Boolean(roundsLoading.size || roundLoads.size);
   elements.roundsRefresh.disabled = busy;
   elements.roundsRefresh.classList.toggle('is-loading', busy);
 }
@@ -1736,24 +2124,28 @@ function watchedByRound() {
 }
 
 // Followers in couple competitions have no bib of their own, so they are matched by name.
-function watchedMatcher() {
-  const bibs = new Set(state?.watchList || []);
-  const names = new Map((state?.results || []).filter((participant) => participant.name !== participant.query).map((participant) => [personKey(participant.name), participant.query]));
-  (state?.watchList || []).filter(queryName).forEach((query) => names.set(personKey(queryName(query)), query));
-  return (person) => (person.bib && bibs.has(person.bib) ? person.bib : names.get(personKey(person.name)) || '');
+// Bibs only mean someone at one event, so only that event's watch list counts. The matcher
+// returns the watch list key of the person.
+function watchedMatcher(eventId = (eventForRound(roundsParams.get('round')) || roundsEvent())?.eventId) {
+  const keys = (state?.watchList || []).filter((key) => keyEvent(key) === String(eventId));
+  const bibs = new Map(keys.filter((key) => !queryName(key)).map((key) => [keyQuery(key), key]));
+  const names = new Map((state?.results || []).filter((participant) => keyEvent(participant.query) === String(eventId) && participant.name !== keyQuery(participant.query)).map((participant) => [personKey(participant.name), participant.query]));
+  keys.filter(queryName).forEach((key) => names.set(personKey(queryName(key)), key));
+  return (person) => (person.bib && bibs.has(person.bib) ? bibs.get(person.bib) : names.get(personKey(person.name)) || '');
 }
 
 function openRoundsView(params) {
   roundsParams = params;
   const roundId = params.get('round');
   showView('rounds', roundId ? null : 'rounds');
-  elements.roundsEventLabel.textContent = eventLabelText();
+  const event = (roundId && eventForRound(roundId)) || roundsEvent();
+  elements.roundsEventLabel.textContent = roundId || !hasManyEvents() ? eventLabelText(event) : eventLabelText();
   elements.roundsBack.hidden = !roundId;
   elements.roundsBackLabel.textContent = `Back to ${backLabelText(roundsTitleText())}`;
   // In a round the nav bar's second line names the round instead of the event.
   elements.roundsEventSub.hidden = Boolean(roundId);
   setStatus('', 'info', elements.roundsStatus);
-  if (!state.rounds) loadRounds();
+  if (!event.rounds) loadRounds(event);
   else if (roundId) loadRoundDetail(roundId);
   pendingRoundFocus = (roundId && params.get('bib')) || '';
   renderRoundsView();
@@ -1761,17 +2153,29 @@ function openRoundsView(params) {
 
 function renderRoundsView() {
   const roundId = roundsParams.get('round');
-  setStatus(roundsError, 'error', elements.roundsStatus);
-  // Reset sits in the nav bar of the round list only, not inside a single round.
-  elements.roundsReset.hidden = Boolean(roundId);
+  const event = (roundId && eventForRound(roundId)) || roundsEvent();
+  setStatus(roundsErrors.get(event?.eventId) || '', 'error', elements.roundsStatus);
+  // The events button sits in the nav bar of the round list only, not inside a single round.
+  elements.roundsEventsButton.hidden = Boolean(roundId);
+  elements.roundsEventTabs.hidden = Boolean(roundId) || !hasManyEvents();
   if (roundId) renderRoundDetail(roundId);
   else renderRoundIndex();
 }
 
 // Once results are out the round list is where people go for them, so the tab says so.
+// With several events the label stays the same whichever event's rounds are shown.
 function roundsTitleText() {
-  const published = state?.rounds ? state.rounds.some((round) => round.published) : state?.resultsAvailable;
+  const published = (state?.events || []).some((event) => (event.rounds ? event.rounds.some((round) => round.published) : event.resultsAvailable));
   return published ? 'Results' : 'All rounds';
+}
+
+function renderRoundsEventTabs(current) {
+  if (!hasManyEvents()) {
+    elements.roundsEventTabs.innerHTML = '';
+    return;
+  }
+  elements.roundsEventTabs.style.setProperty('--event-count', state.events.length);
+  elements.roundsEventTabs.innerHTML = state.events.map((event) => `<button class="tab event-tab" type="button" role="tab" aria-selected="${event === current}" data-event-tab="${escapeHtml(event.eventId)}"><i class="event-dot" style="--event-color: ${eventColor(event.eventId)}"></i><span>${escapeHtml(eventTitleOf(event))}</span></button>`).join('');
 }
 
 function renderRoundIndex() {
@@ -1779,10 +2183,12 @@ function renderRoundIndex() {
   elements.roundsTabLabel.textContent = roundsTitleText();
   elements.roundsTitle.classList.remove('is-round');
   elements.roundsSubtitle.hidden = true;
-  const rounds = state.rounds || [];
-  elements.roundsNote.textContent = state.roundsFetchedAt ? `Updated ${formatTime(state.roundsFetchedAt, true)} · tap a round for heats or results` : 'Tap a round for its heat lists or results';
+  const event = roundsEvent();
+  renderRoundsEventTabs(event);
+  const rounds = event.rounds || [];
+  elements.roundsNote.textContent = event.roundsFetchedAt ? `Updated ${formatTime(event.roundsFetchedAt, true)} · tap a round for heats or results` : 'Tap a round for its heat lists or results';
   if (!rounds.length) {
-    elements.roundsContent.innerHTML = roundsLoading
+    elements.roundsContent.innerHTML = roundsLoading.has(event.eventId)
       ? '<div class="empty-state is-loading">Loading rounds…</div>'
       : '<div class="empty-state">No rounds found for this event yet.</div>';
     return;
@@ -1808,12 +2214,13 @@ function renderRoundDetail(roundId) {
   const { competition, round } = roundCompetition(name);
   elements.roundsTitle.textContent = competition;
   elements.roundsTitle.classList.add('is-round');
-  const cached = state.roundCache?.[roundId];
-  const kind = state.rounds ? wantedRoundKind(roundId) : cached?.kind;
+  const event = eventForRound(roundId) || roundsEvent();
+  const cached = event.roundCache?.[roundId];
+  const kind = event.rounds ? wantedRoundKind(roundId) : cached?.kind;
   const time = roundTime(info?.start);
   elements.roundsSubtitle.innerHTML = [round && `<strong>${escapeHtml(round)}</strong>`, kind === 'results' ? 'Results' : 'Heat lists', time && escapeHtml(time)].filter(Boolean).join(' · ');
   elements.roundsSubtitle.hidden = false;
-  const loading = roundLoads.has(roundId) || (!state.rounds && roundsLoading);
+  const loading = roundLoads.has(roundId) || (!event.rounds && roundsLoading.has(event.eventId));
   const error = roundErrors.get(roundId);
   const usable = cached && (!kind || cached.kind === kind) ? cached : null;
   const noun = kind === 'results' ? 'Results' : 'Heat lists';
@@ -1927,8 +2334,9 @@ function route() {
   const params = new URLSearchParams(query);
   if (!state) {
     if (page === 'favourites') openFavouritesView();
-    else if (elements.setup.hidden) openSetup();
+    else if (elements.setup.hidden || elements.setup.classList.contains('is-adding')) openSetup();
   }
+  else if (page === 'add-event') openSetup(true);
   else if (page === 'results') openResultsView(params);
   else if (page === 'rounds') openRoundsView(params);
   else {
@@ -1961,7 +2369,7 @@ function openRoundFor(button, from) {
     navigate(pageHash('results', { bib, round: roundId }), from);
     return;
   }
-  navigate(pageHash('rounds', { round: roundId, bib, heat: button.dataset.heat }), from);
+  navigate(pageHash('rounds', { event: keyEvent(bib), round: roundId, bib, heat: button.dataset.heat }), from);
 }
 
 elements.results.addEventListener('click', (event) => {
@@ -1975,7 +2383,7 @@ elements.resultsList.addEventListener('click', (event) => {
 elements.roundsContent.addEventListener('click', (event) => {
   const roundButton = event.target.closest('[data-open-round]');
   if (roundButton) {
-    navigate(pageHash('rounds', { round: roundButton.dataset.openRound }), 'rounds');
+    navigate(pageHash('rounds', { event: roundsEvent()?.eventId, round: roundButton.dataset.openRound }), 'rounds');
     return;
   }
   const heatTab = event.target.closest('[data-heat-tab]');
@@ -1993,15 +2401,31 @@ function selectViewTab(name) {
   route();
   window.scrollTo(0, 0);
 }
+elements.roundsEventTabs.addEventListener('click', (event) => {
+  const tab = event.target.closest('[data-event-tab]');
+  if (!tab || !state || tab.getAttribute('aria-selected') === 'true') return;
+  state.roundsEventId = tab.dataset.eventTab;
+  saveState();
+  history.replaceState(history.state, '', '#rounds');
+  roundsParams = new URLSearchParams();
+  // Loading starts first, so the page says it is loading rather than that there are no rounds.
+  const current = roundsEvent();
+  if (!current.rounds) loadRounds(current);
+  renderRoundsView();
+  window.scrollTo(0, 0);
+});
 elements.viewTabs.addEventListener('click', (event) => {
   const tab = event.target.closest('[data-view-tab]');
   if (!tab || tab.getAttribute('aria-selected') === 'true') return;
   selectViewTab(tab.dataset.viewTab);
 });
 async function refreshRounds() {
-  await loadRounds();
+  const openRound = roundsParams.get('round');
+  const event = (openRound && eventForRound(openRound)) || roundsEvent();
+  await loadRounds(event);
   const roundId = roundsParams.get('round');
-  if (roundId && currentPage() === 'rounds') {
+  // While the round list can't be loaded there is no telling which kind of list to fetch.
+  if (roundId && currentPage() === 'rounds' && event?.rounds) {
     loadRoundDetail(roundId, true);
     await roundLoads.get(roundId);
   }
@@ -2349,6 +2773,7 @@ elements.swingPointsForm.addEventListener('submit', (event) => {
 elements.favouritesRefresh.addEventListener('click', refreshFavourites);
 elements.swingPointsSignOut.addEventListener('click', () => {
   pendingRemoval = null;
+  pendingEventRemoval = null;
   pendingSignOut = true;
   const hasLogin = Boolean(savedLoginEmail);
   elements.confirmTitle.textContent = hasLogin ? 'Log out of SwingPoints?' : 'Remove favourites?';
@@ -2386,11 +2811,18 @@ function matchFavourites(dancers, people) {
   });
 }
 
-// Favourites who compete at the event and none of whose matching bibs is watched yet.
+// Favourites matched against each event's competitor list on its own: a dancer competing at
+// two events is two matches, not one ambiguous one.
+function favouriteMatches() {
+  if (!favourites?.dancers?.length) return [];
+  return loadedRosters().flatMap((event) => matchFavourites(favourites.dancers, rosterPeople(event)));
+}
+
+// Favourites who compete at an event where none of their matching bibs is watched yet.
 function unwatchedFavourites() {
-  if (!state?.roster || !favourites?.dancers?.length) return [];
-  return matchFavourites(favourites.dancers, state.roster.people)
+  const unwatched = favouriteMatches()
     .filter((match) => match.people.length && !match.people.some((person) => isWatched(rosterQuery(person), person.name)));
+  return [...new Set(unwatched.map((match) => match.dancer))];
 }
 
 // Banner in Add person → By name, once the competitor list is loaded.
@@ -2404,16 +2836,16 @@ function renderFavouritesBanner() {
 
 function renderBulkDialog() {
   renderBulkBusy();
-  const roster = state?.roster;
-  if (!roster || !favourites) {
+  const rosters = loadedRosters();
+  if (!rosters.length || !favourites) {
     elements.bulkCopy.textContent = rosterError || 'The competitor list is not loaded.';
     elements.bulkList.innerHTML = '';
     updateBulkSubmit();
     return;
   }
-  const matches = matchFavourites(favourites.dancers, roster.people);
-  const found = matches.filter((match) => match.people.length);
-  const missing = matches.filter((match) => !match.people.length);
+  const found = favouriteMatches().filter((match) => match.people.length);
+  const foundDancers = new Set(found.map((match) => match.dancer));
+  const missing = favourites.dancers.filter((dancer) => !foundDancers.has(dancer)).map((dancer) => ({ dancer }));
   const seen = new Set();
   const rows = found.flatMap(({ dancer, people }) => people.filter((person) => !seen.has(rosterQuery(person)) && seen.add(rosterQuery(person))).map((person) => {
     const query = rosterQuery(person);
@@ -2422,17 +2854,22 @@ function renderBulkDialog() {
     let hint = '';
     if (ambiguous) hint = `Several competitors match ${dancer.name}`;
     else if (nameKey(person.name) !== nameKey(dancer.name)) hint = `On SwingPoints: ${dancer.name}`;
-    return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${escapeHtml(person.name)}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
+    return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${escapeHtml(person.name)}${eventTag(person.eventId, 'suggestion-event')}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
   }));
   const total = favourites.dancers.length;
-  let copy = `${found.length} of your ${total} favourite${total === 1 ? '' : 's'} ${found.length === 1 ? 'competes' : 'compete'} at ${state.eventTitle || `event #${state.eventId}`}. Competitor list loaded ${formatTime(roster.fetchedAt)}.`;
-  if (roster.partial) copy += ` No start lists are public yet, so only the first ${ROSTER_SEARCH_LIMIT} registered people were checked.`;
+  const many = state.events.length > 1;
+  const oldest = rosters.map((event) => event.roster.fetchedAt).sort()[0];
+  let copy = `${foundDancers.size} of your ${total} favourite${total === 1 ? '' : 's'} ${foundDancers.size === 1 ? 'competes' : 'compete'} at ${many ? eventsNameText() : eventTitleOf(state.events[0])}. Competitor list${rosters.length > 1 ? 's' : ''} loaded ${formatTime(oldest)}.`;
+  const partial = rosters.filter((event) => event.roster.partial);
+  if (partial.length) copy += ` No start lists are public yet${many ? ` at ${partial.map(eventTitleOf).join(' and ')}` : ''}, so only the first ${ROSTER_SEARCH_LIMIT} registered people were checked.`;
+  const missingRosters = state.events.filter((event) => !event.roster);
+  if (missingRosters.length) copy += ` ${missingRosters.map(eventTitleOf).join(' and ')} not checked yet: reload the competitor list.`;
   if (rosterError) copy = `${rosterError} ${copy}`;
   elements.bulkCopy.textContent = copy;
   const missingList = missing.length
-    ? `<details class="bulk-missing"><summary>${missing.length} not in this event</summary><p>${missing.map((match) => escapeHtml(match.dancer.name)).join(', ')}</p></details>`
+    ? `<details class="bulk-missing"><summary>${missing.length} not ${many ? 'at these events' : 'in this event'}</summary><p>${missing.map((match) => escapeHtml(match.dancer.name)).join(', ')}</p></details>`
     : '';
-  elements.bulkList.innerHTML = (rows.length ? `<div class="bulk-items">${rows.join('')}</div>` : '<p class="suggestions-empty">None of your favourites are on this event\'s competitor list yet.</p>') + missingList;
+  elements.bulkList.innerHTML = (rows.length ? `<div class="bulk-items">${rows.join('')}</div>` : `<p class="suggestions-empty">None of your favourites are on ${many ? "these events' competitor lists" : "this event's competitor list"} yet.</p>`) + missingList;
   updateBulkSubmit();
 }
 
@@ -2503,14 +2940,19 @@ const TO_TOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h1
 function personName(query) {
   const participant = (state?.results || []).find((result) => result.query === query);
   if (queryName(query)) return queryName(query);
-  return participant && participant.name !== query ? participant.name : `Bib ${query}`;
+  return participant?.name && participant.name !== keyQuery(query) ? participant.name : bibLabel(query);
+}
+
+// Under a name in the reorder list: the bib, and with several events where they compete.
+function reorderDetail(query) {
+  return `<span class="reorder-bib">${escapeHtml(bibLabel(query))}</span>${eventTag(keyEvent(query))}`;
 }
 
 function openReorderDialog() {
   if (!state) return;
   elements.reorderList.innerHTML = customOrder().map((query) => {
     const name = escapeHtml(personName(query));
-    return `<li class="reorder-item" data-query="${escapeHtml(query)}"><span class="reorder-rank"></span><span class="reorder-name">${name}<small>${escapeHtml(bibLabel(query))}</small></span><button class="reorder-top" type="button" data-move-top aria-label="Move ${name} to the top">${TO_TOP_ICON}</button><button class="reorder-handle" type="button" data-drag-handle>${GRIP_ICON}</button></li>`;
+    return `<li class="reorder-item" data-query="${escapeHtml(query)}"><span class="reorder-rank"></span><span class="reorder-name">${name}<small>${reorderDetail(query)}</small></span><button class="reorder-top" type="button" data-move-top aria-label="Move ${name} to the top">${TO_TOP_ICON}</button><button class="reorder-handle" type="button" data-drag-handle>${GRIP_ICON}</button></li>`;
   }).join('');
   numberReorderItems();
   elements.reorderDialog.showModal();

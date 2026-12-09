@@ -426,7 +426,7 @@ html, body { overscroll-behavior-y: contain; }
 @media (prefers-color-scheme: dark) { .reorder-item.is-lifted, .reorder-item.is-settling { background: var(--chip); box-shadow: 0 10px 28px rgba(0,0,0,.6), 0 0 0 .5px rgba(255,255,255,.08); } }
 .name-search { display: grid; gap: 10px; }
 .name-search .field-note { margin: 0; }
-.suggestions { display: grid; overflow: hidden; background: var(--surface); border-radius: 10px; }
+.suggestions { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; background: var(--surface); border-radius: 10px; }
 .suggestions:empty { display: none; }
 .suggestion { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; color: var(--ink); background: transparent; border: 0; text-align: left; }
 .suggestion + .suggestion { border-top: 1px solid var(--line); }
@@ -490,3 +490,42 @@ html { touch-action: manipulation; }
 @media (hover: none) and (pointer: coarse) {
   .participant-header .remove-button { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* ---- Several events: each gets a colour, shown as a dot beside its name ---- */
+:root { --event-1: #16835c; --event-2: #2f6fd6; --event-3: #9a4fd0; --event-4: #b7791f; }
+@media (prefers-color-scheme: dark) { :root { --event-1: #6fe0a9; --event-2: #7aa7ff; --event-3: #c08cf0; --event-4: #f5c451; } }
+.event-dot { display: inline-block; flex: none; width: 8px; height: 8px; background: var(--event-color, var(--mint-strong)); border-radius: 50%; }
+.event-tag, .participant-event, .suggestion-event { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: .76rem; font-weight: 500; letter-spacing: 0; line-height: 1.3; white-space: nowrap; }
+.event-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.participant-event { margin-top: 3px; }
+.suggestion-event { margin-top: 2px; }
+.event-tag { display: inline-flex; max-width: 100%; margin-left: 8px; vertical-align: baseline; }
+.reorder-name small { display: flex; align-items: center; min-width: 0; }
+.reorder-bib { flex: none; white-space: nowrap; }
+.reorder-name small .event-tag { flex: 0 1 auto; }
+.reorder-name small .event-tag { margin-left: 6px; font-size: inherit; }
+.reorder-name small .event-tag::before { margin-right: -2px; content: '·'; }
+.choice:disabled { cursor: default; opacity: .6; }
+
+.events-list { display: grid; margin: 0 0 16px; padding: 0; overflow: hidden; list-style: none; background: var(--surface); border-radius: 12px; }
+.events-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 8px 10px 14px; }
+.events-row + .events-row { border-top: 1px solid var(--line); }
+.events-row .event-dot { width: 10px; height: 10px; }
+.events-row-copy { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.events-row-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.events-row-copy span { color: var(--muted); font-size: .8rem; }
+.events-remove { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 50%; }
+.events-remove svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.events-remove:active { color: var(--danger-ink); background: var(--row-active); }
+
+.tabs.event-tabs { grid-template-columns: repeat(var(--event-count, 2), minmax(0, 1fr)); margin: 4px 0 0; }
+.event-tab { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; font-size: .86rem; }
+.event-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event-tab:not([aria-selected="true"]) .event-dot { opacity: .55; }
+
+.setup-back { margin-bottom: 18px; }
+#setup-view.is-adding .intro-mark { display: none; }
+.live-event:disabled { cursor: default; }
+.live-event:disabled .live-event-name { color: var(--muted); }
+.live-event-tag { flex: none; color: var(--mint-strong); font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.add-form-note { margin: 10px 0 0; color: var(--danger-ink); }

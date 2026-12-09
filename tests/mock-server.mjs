@@ -16,6 +16,9 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = Number(process.env.PORT) || 4173;
 
 const EVENT_ID = 393;
+// A second event running at the same time, for tracking two at once. Its bibs start at 1
+// again, so bib 1 is Ada Lovelace at one event and Katherine Johnson at the other.
+const WINTER_ID = 512;
 const SWINGPOINTS_LOGIN = { email: 'dancer@example.com', password: 'correct horse' };
 
 const INITIAL_STATE = {
@@ -43,6 +46,12 @@ const INITIAL_STATE = {
   // The round list marks rounds as published, but the event still withholds their results
   // (as event 467 did): every results request fails with error 42.
   resultsWithheld: false,
+  // The winter event's Intermediate prelim is scored.
+  winterResultsReleased: false,
+  // The winter event's participant info requests fail (a server error).
+  winterInfoBroken: false,
+  // The winter event's round list requests fail (a server error).
+  winterRoundsBroken: false,
 };
 const states = new Map();
 
@@ -79,6 +88,17 @@ function search(query, state) {
     .filter(([, person]) => query === '%' || fold(person.name).includes(fold(query)))
     .map(([bib, person]) => ({ bib: Number(bib), name: person.name }));
 }
+const WINTER_PEOPLE = {
+  1: { name: 'Katherine Johnson', role: 'L', heat: 1 },
+  12: { name: 'Dorothy Vaughan', role: 'F', heat: 1 },
+  13: { name: 'Margaret Hamilton', role: 'F', heat: 2 },
+  14: { name: 'Claude Shannon', role: 'L', heat: 2 },
+  // Competes at both events, with another bib here (3 at the other one).
+  15: { name: 'Alan Turing', role: 'L', heat: 1 },
+};
+const WINTER_PRELIM = 501;
+const WINTER_FINAL = 502;
+
 const PRELIM = 101;
 const FINAL = 102;
 const STRICTLY_PRELIM = 201;
@@ -119,6 +139,7 @@ function eventsList() {
   return [
     // Running right now, so it is listed under "Happening now".
     { id: EVENT_ID, name: ' Mock Swing Open 2026 ', country: 'Austria', start: { unix: now - 86400 }, end: { unix: now + 86400 } },
+    { id: WINTER_ID, name: 'Mock Winter Swing 2026', country: 'Germany', start: { unix: now - 86400 }, end: { unix: now + 2 * 86400 } },
     { id: 12, name: 'Old Swing Classic', country: 'Germany', start: { unix: 1500000000 }, end: { unix: 1500200000 } },
   ];
 }
@@ -134,6 +155,29 @@ function roundsList(state) {
     { id: ROUTINES_FINAL, name: 'Routines final', heats: 1, results_published: false, start: start('20:00') },
     ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: 1, results_published: false, start: start('21:00') }] : []),
   ];
+}
+
+function winterRoundsList(state) {
+  const start = (time) => ({ iso8601: `2026-11-24T${time}:00+01:00`, hidden: false });
+  return [
+    { id: WINTER_PRELIM, name: 'Intermediate Jack&Jill prelim', heats: 2, results_published: state.winterResultsReleased, start: start('11:00') },
+    { id: WINTER_FINAL, name: 'Intermediate Jack&Jill final', heats: 0, results_published: false, start: start('17:30') },
+  ];
+}
+
+function winterInfo(bib, state) {
+  if (state.winterInfoBroken) return apiError(500, 'Internal error');
+  const person = WINTER_PEOPLE[bib];
+  if (!person) return apiError(95, 'Participant not found');
+  const rounds = [{ id: WINTER_PRELIM, type: 'prelim', is_in: true, heats: [person.heat] }];
+  return ok({ name: person.name, competitions: [{ name: 'Intermediate Jack&Jill', role: person.role, partner_name: '', rounds }] });
+}
+
+function winterSearch(query) {
+  const fold = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return Object.entries(WINTER_PEOPLE)
+    .filter(([, person]) => query === '%' || fold(person.name).includes(fold(query)))
+    .map(([bib, person]) => ({ bib: Number(bib), name: person.name }));
 }
 
 function heatOf(bib, state) {
@@ -182,6 +226,14 @@ function coupleHeats(couples) {
 
 function marshList(roundId, state) {
   switch (roundId) {
+    case String(WINTER_PRELIM): {
+      const heats = {};
+      for (const [bib, person] of Object.entries(WINTER_PEOPLE)) {
+        heats[person.heat] ||= { heat: person.heat, leader: [], follower: [] };
+        heats[person.heat][person.role === 'L' ? 'leader' : 'follower'].push({ bib: Number(bib), name: person.name });
+      }
+      return ok({ heats });
+    }
     case String(PRELIM): {
       const heats = {};
       for (const [bib, person] of peopleOf(state)) {
@@ -207,6 +259,18 @@ function marshList(roundId, state) {
 }
 
 function roundResult(roundId, state) {
+  if (roundId === String(WINTER_PRELIM)) {
+    if (!state.winterResultsReleased) return apiError(88, 'No results yet');
+    const row = (bib, total, prelimscores, rowState) => ({ dancer: { bib: String(bib), fullname: WINTER_PEOPLE[bib].name }, total, prelimscores, state: rowState });
+    return ok({
+      is_final: false,
+      lists: [
+        { judges: JUDGES, rows: [row(1, 2, ['YES', 'YES'], 'cb'), row(15, 1, ['A1', 'NO'], 'alt1'), row(14, 0, ['NO', 'NO'], '')] },
+        { judges: JUDGES, rows: [row(13, 2, ['YES', 'YES'], 'cb'), row(12, 1, ['A1', 'NO'], 'alt1')] },
+      ],
+    });
+  }
+  if (roundId === String(WINTER_FINAL)) return apiError(88, 'No results yet');
   if (state.resultsWithheld) return apiError(42, 'Event results not published yet');
   if (!state.resultsReleased) return apiError(88, 'No results yet');
   const dancer = (bib) => ({ bib: String(bib), fullname: PEOPLE[bib].name });
@@ -243,9 +307,15 @@ function roundResult(roundId, state) {
 function scoringDance(method, params, state) {
   switch (method) {
     case 'events.list': return ok(eventsList());
-    case 'rounds.list': return ok(params.get('event') === String(EVENT_ID) ? roundsList(state) : []);
-    case 'participant.info': return participantInfo(params.get('bib'), state);
-    case 'participant.search': return ok({ results: search(params.get('q') || '', state) });
+    case 'rounds.list': {
+      const event = params.get('event');
+      if (event === String(WINTER_ID) && state.winterRoundsBroken) return apiError(500, 'Internal error');
+      return ok(event === String(EVENT_ID) ? roundsList(state) : event === String(WINTER_ID) ? winterRoundsList(state) : []);
+    }
+    case 'participant.info':
+      return params.get('event') === String(WINTER_ID) ? winterInfo(params.get('bib'), state) : participantInfo(params.get('bib'), state);
+    case 'participant.search':
+      return ok({ results: params.get('event') === String(WINTER_ID) ? winterSearch(params.get('q') || '') : search(params.get('q') || '', state) });
     case 'round.marshlist': return marshList(params.get('round'), state);
     case 'round.result': return roundResult(params.get('round'), state);
     default: return apiError(1, `Unknown method ${method}`);

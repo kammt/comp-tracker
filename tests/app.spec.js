@@ -49,8 +49,8 @@ async function refresh(page) {
 
 test('looks up an event by its ID', async ({ page }) => {
   await page.goto('/');
-  // Only the event running right now is offered under "Happening now".
-  await expect(page.locator('#live-events-list .live-event')).toHaveCount(1);
+  // Only the events running right now are offered under "Happening now".
+  await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
 
   await page.locator('#event-id').fill('999');
   await page.getByRole('button', { name: 'Find event' }).click();
@@ -464,4 +464,257 @@ test('drags the tab bar lens to another tab', async ({ page }) => {
   await expect(favourites).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/#favourites$/);
   await expect(page.locator('#favourites-view')).toBeVisible();
+});
+
+// ---- Several events: Mock Winter Swing 2026 (#512) runs at the same time. Its bib 1 is
+// Katherine Johnson; 12 Dorothy Vaughan, 13 Margaret Hamilton and 14 Claude Shannon only dance there.
+
+async function addWinterEvent(page) {
+  // Marks the current history entry, to check the event picker goes back to it.
+  await page.evaluate(() => history.replaceState({ ...history.state, marker: true }, ''));
+  await page.getByRole('button', { name: 'Events', exact: true }).first().click();
+  await expect(page.locator('#events-list .events-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add another event' }).click();
+  await expect(page.locator('#setup-title')).toHaveText('Track another event.');
+  // The event already tracked can't be picked again.
+  await expect(page.locator('#live-events-list').getByRole('button', { name: /Mock Swing Open 2026/ })).toBeDisabled();
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Winter Swing 2026/ }).click();
+  await expect(page.locator('#event-label')).toHaveText('Mock Swing Open 2026 + Mock Winter Swing 2026');
+  // The event picker leaves no step behind for the back button.
+  await expect.poll(() => page.evaluate(() => history.state?.marker)).toBe(true);
+}
+
+test('tracks people at two events in one watch list', async ({ page }) => {
+  await openEvent(page);
+  await addByBib(page, '2');
+  await expect(card(page, 'Grace Hopper')).toBeVisible();
+  // With one event there is nothing to tell apart.
+  await expect(card(page, 'Grace Hopper').locator('.participant-event')).toHaveCount(0);
+
+  await addWinterEvent(page);
+  await expect(page.locator('#status-line')).toContainText('Now tracking Mock Winter Swing 2026 as well.');
+  await expect(card(page, 'Grace Hopper').locator('.participant-event')).toHaveText('Mock Swing Open 2026');
+
+  // A bib only one event has is added for that event, without asking.
+  await addByBib(page, '13');
+  const margaret = card(page, 'Margaret Hamilton');
+  await expect(margaret.locator('.participant-event')).toHaveText('Mock Winter Swing 2026');
+  await expect(margaret.locator('.competition-title')).toHaveText('Intermediate Jack&Jill');
+  await expect(margaret.locator('.comp-progress')).toHaveText('prelimHeat 2');
+
+  // Bib 1 is someone at each event: the user picks who they mean.
+  await addByBib(page, '1');
+  const choices = page.locator('#choose-event-list .suggestion');
+  await expect(page.locator('#choose-event-dialog')).toBeVisible();
+  await expect(page.locator('#choose-event-copy')).toContainText('Bib 1 is taken at both events.');
+  await expect(choices).toHaveCount(2);
+  await expect(choices.nth(0)).toContainText('Ada Lovelace');
+  await expect(choices.nth(0)).toContainText('Mock Swing Open 2026');
+  await expect(choices.nth(1)).toContainText('Katherine Johnson');
+  await choices.filter({ hasText: 'Katherine Johnson' }).click();
+  await expect(card(page, 'Katherine Johnson').locator('.participant-event')).toHaveText('Mock Winter Swing 2026');
+  await expect(card(page, 'Ada Lovelace')).toHaveCount(0);
+
+  // Asked again, the one already watched can't be added twice; the other one still can.
+  await addByBib(page, '1');
+  await expect(choices.filter({ hasText: 'Katherine Johnson' })).toBeDisabled();
+  await expect(choices.filter({ hasText: 'Katherine Johnson' })).toContainText('On list');
+  await choices.filter({ hasText: 'Ada Lovelace' }).click();
+  await expect(card(page, 'Ada Lovelace').locator('.participant-event')).toHaveText('Mock Swing Open 2026');
+  await expect(page.locator('#results .participant')).toHaveCount(4);
+
+  // A bib no event has is caught before it reaches the list.
+  await addByBib(page, '77');
+  await expect(page.locator('#add-form-note')).toHaveText("Bib 77 isn't registered at either event.");
+  await expect(page.locator('#add-dialog')).toBeVisible();
+  await page.locator('#person-query').fill('7');
+  await expect(page.locator('#add-form-note')).toBeHidden();
+  await page.locator('#close-add-dialog').click();
+
+  // One refresh updates both events, and everything survives a reload.
+  await refresh(page);
+  await page.reload();
+  await expect(page.locator('#event-label')).toHaveText('Mock Swing Open 2026 + Mock Winter Swing 2026');
+  await expect(page.locator('#results .participant')).toHaveCount(4);
+  await expect(card(page, 'Katherine Johnson').locator('.bib')).toHaveText('Bib 1');
+  await expect(card(page, 'Ada Lovelace').locator('.bib')).toHaveText('Bib 1');
+});
+
+test('shows the rounds of each event and marks only that event\'s people', async ({ page, setMock }) => {
+  await openEvent(page);
+  await addWinterEvent(page);
+  await addByBib(page, '13');
+  await expect(card(page, 'Margaret Hamilton')).toBeVisible();
+
+  // From a card, the round opens on the heat list of its own event.
+  await card(page, 'Margaret Hamilton').locator('.round-row', { hasText: 'prelim' }).click();
+  await expect(page.locator('#rounds-title')).toHaveText('Intermediate Jack&Jill');
+  await expect(page.locator('#rounds-event-label')).toHaveText('Mock Winter Swing 2026 · #512');
+  await expect(page.locator('#rounds-content .lineup-person.is-watched')).toHaveText(/Margaret Hamilton/);
+  await expect(page.locator('#rounds-event-tabs')).toBeHidden();
+
+  await page.locator('#rounds-back-button').click();
+  await expect(page.locator('#dashboard-view')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'All rounds' }).click();
+  const tabs = page.locator('#rounds-event-tabs .event-tab');
+  await expect(tabs).toHaveText(['Mock Swing Open 2026', 'Mock Winter Swing 2026']);
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#rounds-content')).toContainText('Novice Jack&Jill');
+  await tabs.nth(1).click();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#rounds-content .group-title')).toHaveText(['Intermediate Jack&Jill']);
+  await expect(page.locator('#rounds-content .round-watch')).toHaveText('1 of yours');
+
+  // Bib 1 at the winter event is Katherine, not Ada: watching Ada marks no one there.
+  await page.getByRole('tab', { name: 'Watch list' }).click();
+  await addByBib(page, '1');
+  await page.locator('#choose-event-list .suggestion', { hasText: 'Ada Lovelace' }).click();
+  await expect(card(page, 'Ada Lovelace')).toBeVisible();
+  await card(page, 'Margaret Hamilton').locator('.round-row', { hasText: 'prelim' }).click();
+  await page.locator('#rounds-content [data-heat-tab="1"]').click();
+  await expect(page.locator('#rounds-content .lineup-person', { hasText: 'Katherine Johnson' })).not.toHaveClass(/is-watched/);
+
+  // Results of one event show up beside the other event's.
+  await setMock({ winterResultsReleased: true });
+  await page.locator('#rounds-back-button').click();
+  await refresh(page);
+  await expect(card(page, 'Margaret Hamilton').locator('.round-row', { hasText: 'prelim' }).locator('.round-result')).toHaveText('CB · Σ2');
+});
+
+test('searches the competitor lists of every event by name', async ({ page }) => {
+  await openEvent(page);
+  await addWinterEvent(page);
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await expect(page.locator('#roster-copy')).toContainText('15 competitors at 2 events');
+
+  await page.locator('#name-query').fill('ma');
+  const suggestions = page.locator('#name-suggestions .suggestion');
+  await expect(suggestions.filter({ hasText: 'Margaret Hamilton' })).toContainText('Mock Winter Swing 2026');
+  await expect(suggestions.filter({ hasText: 'Hedy Lamarr' }).first()).toContainText('Mock Swing Open 2026');
+  await suggestions.filter({ hasText: 'Margaret Hamilton' }).click();
+  await expect(card(page, 'Margaret Hamilton').locator('.participant-event')).toHaveText('Mock Winter Swing 2026');
+});
+
+test('removes an event with the people watched there', async ({ page }) => {
+  await openEvent(page);
+  await addByBib(page, '2');
+  await expect(card(page, 'Grace Hopper')).toBeVisible();
+  await addWinterEvent(page);
+  await addByBib(page, '13');
+  await expect(card(page, 'Margaret Hamilton')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Events', exact: true }).first().click();
+  const rows = page.locator('#events-list .events-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('#512 · 1 person');
+  await rows.nth(1).getByRole('button', { name: 'Remove Mock Winter Swing 2026' }).click();
+  await expect(page.locator('#confirm-title')).toHaveText('Remove Mock Winter Swing 2026?');
+  await expect(page.locator('#confirm-copy')).toHaveText('This removes the event and the person you watch there.');
+  await page.locator('#confirm-dialog').getByRole('button', { name: 'Remove event' }).click();
+  await expect(rows).toHaveCount(1);
+  // The last event can only be reset, not removed.
+  await expect(rows.getByRole('button')).toHaveCount(0);
+  await page.locator('#close-events-dialog').click();
+
+  await expect(page.locator('#event-label')).toHaveText('Mock Swing Open 2026 · #393');
+  await expect(page.locator('#results .participant')).toHaveCount(1);
+  await expect(card(page, 'Grace Hopper').locator('.participant-event')).toHaveCount(0);
+});
+
+test('keeps a watch list saved before several events could be tracked', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('comptracker-state')) return;
+    localStorage.setItem('comptracker-state', JSON.stringify({
+      version: 1, eventId: '0393', eventTitle: 'Mock Swing Open 2026', watchList: ['1', 'name:Hedy Lamarr'],
+      results: [{ query: '1', name: 'Ada Lovelace', competitions: [] }], collapsed: ['1'], customOrder: ['name:Hedy Lamarr', '1'],
+      fetchedAt: null, changedCount: 0,
+    }));
+  });
+  await page.goto('/');
+  await expect(page.locator('#event-label')).toHaveText('Mock Swing Open 2026 · #393');
+  await expect(card(page, 'Ada Lovelace')).toBeVisible();
+  await refresh(page);
+  await expect(card(page, 'Ada Lovelace').locator('.competition-title')).toHaveText('Novice Jack&Jill');
+  await expect(card(page, 'Hedy Lamarr').locator('.bib')).toHaveText('No bib');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('comptracker-state')));
+  expect(saved.version).toBe(2);
+  expect(saved.watchList).toEqual(['393/1', '393/name:Hedy Lamarr']);
+  expect(saved.customOrder).toEqual(['393/name:Hedy Lamarr', '393/1']);
+});
+
+test('asks before adding a bib that one event could not be checked for', async ({ page, setMock }) => {
+  await openEvent(page);
+  await addWinterEvent(page);
+  await setMock({ winterInfoBroken: true });
+  await addByBib(page, '2');
+  await expect(page.locator('#choose-event-copy')).toHaveText('Bib 2 is Grace Hopper at Mock Swing Open 2026. Could not check Mock Winter Swing 2026: Internal error Add them anyway?');
+  await expect(page.locator('#results .participant')).toHaveCount(0);
+  await page.locator('#choose-event-list .suggestion', { hasText: 'Grace Hopper' }).click();
+  await expect(card(page, 'Grace Hopper').locator('.participant-event')).toHaveText('Mock Swing Open 2026');
+});
+
+test('offers a favourite at each event they compete at', async ({ page }) => {
+  await page.goto('/#favourites');
+  await page.locator('#swingpoints-email').fill('dancer@example.com');
+  await page.locator('#swingpoints-password').fill('correct horse');
+  await page.getByRole('button', { name: 'Sign in and sync' }).click();
+  await expect(page.locator('#favourites-status')).toHaveText('Synced 3 favourites from SwingPoints.');
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Swing Open 2026/ }).click();
+  await addWinterEvent(page);
+
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await expect(page.locator('#favourites-banner-copy')).toHaveText('2 favourites here aren\'t on your watch list yet.');
+  await page.locator('#favourites-banner-button').click();
+  await expect(page.locator('#bulk-copy')).toContainText('2 of your 3 favourites compete at Mock Swing Open 2026 and Mock Winter Swing 2026.');
+  // Alan competes at both events: one row for each, both picked, neither "ambiguous".
+  const alan = page.locator('#bulk-list .bulk-item', { hasText: 'Alan Turing' });
+  await expect(alan).toHaveCount(2);
+  await expect(alan.locator('input')).toHaveCount(2);
+  await expect(alan.nth(0).locator('input')).toBeChecked();
+  await expect(alan.nth(1).locator('input')).toBeChecked();
+  await expect(page.locator('#bulk-list')).not.toContainText('Several competitors match');
+  await expect(page.locator('#bulk-list')).toContainText('1 not at these events');
+  await page.getByRole('button', { name: 'Add 3 people' }).click();
+  await expect(card(page, 'Alan Turing')).toHaveCount(2);
+  await expect(card(page, 'Alan Turing').locator('.participant-event')).toHaveText(['Mock Swing Open 2026', 'Mock Winter Swing 2026']);
+});
+
+test('resets everything from the events dialog', async ({ page }) => {
+  await openEvent(page);
+  await addWinterEvent(page);
+  await page.getByRole('button', { name: 'Events', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Reset everything' }).click();
+  await expect(page.locator('#confirm-copy')).toHaveText('This removes the saved events, watch list, and cached results from this device.');
+  await page.locator('#confirm-dialog').getByRole('button', { name: 'Reset everything' }).click();
+  await expect(page.locator('#setup-title')).toHaveText('Keep an eye on your friends.');
+  await expect(page.locator('#setup-back-button')).toBeHidden();
+  await expect(page.locator('#live-events-list .live-event:disabled')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('comptracker-state'))).toBeNull();
+});
+
+test('opens a round once when its event\'s round list can\'t be loaded', async ({ page, setMock }) => {
+  await openEvent(page);
+  await setMock({ winterRoundsBroken: true });
+  await addWinterEvent(page);
+  await addByBib(page, '13');
+  const prelim = card(page, 'Margaret Hamilton').locator('.round-row').first();
+  await expect(prelim).toBeVisible();
+
+  let roundLists = 0;
+  page.on('request', (request) => { if (request.url().includes('rounds.list')) roundLists += 1; });
+  await prelim.click();
+  await expect(page.locator('#rounds-status')).toContainText('Could not load the rounds of Mock Winter Swing 2026.');
+  await page.waitForTimeout(500);
+  expect(roundLists).toBe(1);
+
+  // Once the list loads again, ↻ opens the round.
+  await setMock({ winterRoundsBroken: false });
+  await page.locator('#rounds-refresh-button').click();
+  await expect(page.locator('#rounds-content .lineup-person.is-watched')).toHaveText(/Margaret Hamilton/);
 });
