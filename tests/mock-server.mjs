@@ -49,6 +49,11 @@ const INITIAL_STATE = {
   // The prelim judged only its leaders: its followers list comes without judges, scores or
   // state (as event 474's History Jack&Jill prelim did).
   followersUnjudged: false,
+  // Ada's participant info names Émilie as her Novice Jack&Jill partner, although Jack&Jill
+  // partners are drawn (as event 474's History Jack&Jill named followers its leaders never danced with).
+  jackJillPartnerNamed: false,
+  // The Novice Jack&Jill final is scored: Ada danced it with Grace.
+  jackJillFinalScored: false,
   // The winter event's Intermediate prelim is scored.
   winterResultsReleased: false,
   // The winter event's participant info requests fail (a server error).
@@ -151,7 +156,7 @@ function roundsList(state) {
   const start = (time) => ({ iso8601: `2026-11-24T${time}:00+01:00`, hidden: false });
   // Like the real API at times, a final comes before its prelim; the app puts them in order.
   return [
-    { id: FINAL, name: 'Novice Jack&Jill final', heats: state.resultsReleased ? 1 : 0, results_published: false, start: start('18:00') },
+    { id: FINAL, name: 'Novice Jack&Jill final', heats: state.resultsReleased ? 1 : 0, results_published: state.jackJillFinalScored, start: start('18:00') },
     { id: PRELIM, name: 'Novice Jack&Jill prelim', heats: 3, results_published: state.resultsReleased, start: start('10:00') },
     { id: STRICTLY_PRELIM, name: 'Strictly Novice prelim', heats: 2, results_published: state.resultsReleased, start: start('12:00') },
     { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: state.resultsReleased ? 1 : 0, results_published: state.strictlyFinalScored, start: start('19:00') },
@@ -200,7 +205,8 @@ function participantInfo(bib, state) {
     const rounds = [{ id: PRELIM, type: 'prelim', is_in: true, heats: [heatOf(bib, state)] }];
     // Ada and Grace made the final.
     if (state.resultsReleased && (bib === '1' || bib === '2')) rounds.push({ id: FINAL, type: 'final', is_in: true, heats: [1] });
-    competitions.push({ name: 'Novice Jack&Jill', role: person.role, partner_name: '', rounds });
+    const partner = bib === '1' && state.jackJillPartnerNamed ? PEOPLE[4].name : '';
+    competitions.push({ name: 'Novice Jack&Jill', role: person.role, partner_name: partner, rounds });
   }
   // Followers' own info leaves out the couple competitions they dance under someone else's bib.
   // A leader dancing twice is listed once, with all their heats, and with the first partner.
@@ -288,6 +294,10 @@ function roundResult(roundId, state) {
           : { judges: JUDGES, rows: [row(2, 2, ['YES', 'YES'], 'cb'), row(4, 0, ['NO', 'NO'], '')] },
       ],
     });
+  }
+  if (roundId === String(FINAL) && state.jackJillFinalScored) {
+    // One list of couples, both partners with their bib.
+    return ok({ is_final: true, lists: [{ judges: JUDGES, rows: [{ dancer: dancer(1), partner: dancer(2), total: 1, places: [1, 1] }] }] });
   }
   if (roundId === String(STRICTLY_PRELIM)) {
     // One list of couples: the leader as `dancer`, the follower as a `partner` without a bib.

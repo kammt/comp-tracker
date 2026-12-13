@@ -745,7 +745,8 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
   };
   let roundsFailed = false;
   const enriched = await Promise.all(participants.map(async (participant, index) => {
-    const previous = (previousResults.find((result) => result.query === participant.query)?.competitions || []).filter((competition) => competition.coupleBib);
+    const before = previousResults.find((result) => result.query === participant.query)?.competitions || [];
+    const previous = before.filter((competition) => competition.coupleBib);
     const found = (await Promise.all(wanted[index].map(async ({ title, couple, shared }) => {
       const info = leaders.get(couple.bib);
       const competition = info?.competitions?.find((item) => cleanName(item.name) === title);
@@ -766,9 +767,22 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
     }))).filter(Boolean);
     const kept = previous.filter((competition) => (!lists || lists.get(competition.title)?.failed) && !found.some((item) => item.title === competition.title));
     const couples = [...kept, ...found].sort((a, b) => position(a) - position(b));
-    return { ...participant, competitions: [...participant.competitions, ...couples] };
+    const own = participant.competitions.map((competition) => withoutDrawnPartner(competition, lists, before));
+    return { ...participant, competitions: [...own, ...couples] };
   }));
   return { participants: enriched, failed: failed || roundsFailed };
+}
+
+// Jack&Jill partners are drawn, so a partner named in a Jack&Jill's participant info is no
+// partner of theirs: event 474's History Jack&Jill named, for each leader, a follower they
+// never danced with. A Jack&Jill final's results give the real one. Without the lists, what
+// was decided last time stands.
+function withoutDrawnPartner(competition, lists, before) {
+  if (!competition.partner) return competition;
+  const drawn = lists
+    ? lists.get(cleanName(competition.title))?.kind === 'solo'
+    : before.some((item) => item.title === competition.title && !item.coupleBib && !item.partner);
+  return drawn ? { ...competition, partner: '' } : competition;
 }
 
 const ROSTER_SEARCH_LIMIT = 100;

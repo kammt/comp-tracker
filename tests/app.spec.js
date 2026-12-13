@@ -146,6 +146,23 @@ test('shows a list the judges did not score as not judged', async ({ page, setMo
   await expect(followers.locator('.round-result')).toHaveCount(0);
 });
 
+test('ignores the partner a Jack&Jill names, and shows the one from the final', async ({ page, setMock }) => {
+  await setMock({ resultsReleased: true, jackJillPartnerNamed: true });
+  await openEvent(page);
+  await addByBib(page, '1');
+  const jackJill = () => competition(card(page, 'Ada Lovelace'), 'Novice Jack&Jill');
+  // Her info names Émilie, but Jack&Jill partners are drawn.
+  await expect(jackJill().locator('.comp-progress')).toHaveText('finalHeat 1');
+  await expect(jackJill().locator('.meta-line')).toHaveText('Leader');
+
+  await setMock({ jackJillFinalScored: true });
+  await refresh(page);
+  await expect(jackJill().locator('.comp-progress')).toContainText('1st');
+  await page.locator('#show-results-button').click();
+  const results = competition(page.locator('#results-list .participant', { hasText: 'Ada Lovelace' }), 'Novice Jack&Jill');
+  await expect(results.locator('.meta-line')).toHaveText('Leader · with Grace Hopper');
+});
+
 test('loads every competitor\'s name and adds one by name', async ({ page }) => {
   await openEvent(page);
   await page.locator('#add-person-button').click();
