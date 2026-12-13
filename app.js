@@ -3199,6 +3199,7 @@ function setupTabLens() {
   let lastPos = 0;
   let velocity = 0;
   let swallowClick = false;
+  let pressedTab = null;
 
   const setPos = (value) => {
     pos = value;
@@ -3239,7 +3240,8 @@ function setupTabLens() {
     if (pointerId !== null || !event.isPrimary || event.button !== 0) return;
     const tabs = visibleTabs();
     const selected = Math.max(0, tabs.findIndex((button) => button.getAttribute('aria-selected') === 'true'));
-    const pressed = tabs.indexOf(event.target.closest('[data-view-tab]'));
+    pressedTab = event.target.closest('[data-view-tab]');
+    const pressed = tabs.indexOf(pressedTab);
     pointerId = event.pointerId;
     startX = event.clientX;
     dragging = false;
@@ -3270,14 +3272,19 @@ function setupTabLens() {
     if (event.pointerId !== pointerId) return;
     const wasDragging = dragging;
     endGesture();
+    // The page opens here rather than on the click that follows: iOS sends no click for a tap
+    // that lands while the page is still scrolling or bouncing, as just after reaching the top.
+    // Any click that does follow must not count again.
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 400);
     if (!wasDragging) {
-      // A tap: the click that follows opens the tab, while the lens is still lifted and travelling.
+      // A tap opens the tab while the lens is still lifted and travelling.
+      if (pressedTab && pressedTab.getAttribute('aria-selected') !== 'true') selectViewTab(pressedTab.dataset.viewTab);
+      pressedTab = null;
       drop(220);
       return;
     }
-    // A drag ends on the nearest tab; the click it may produce must not count as a tap.
-    swallowClick = true;
-    setTimeout(() => { swallowClick = false; }, 400);
+    pressedTab = null;
     const tabs = visibleTabs();
     const target = tabs[Math.round(Math.min(tabs.length - 1, Math.max(0, pos)))];
     if (target && target.getAttribute('aria-selected') !== 'true') selectViewTab(target.dataset.viewTab);

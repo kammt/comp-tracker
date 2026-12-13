@@ -507,6 +507,26 @@ test('drags the tab bar lens to another tab', async ({ page }) => {
   await expect(page.locator('#favourites-view')).toBeVisible();
 });
 
+test('a tap on a tab opens it even when the browser sends no click', async ({ page }) => {
+  await page.goto('/');
+  // iOS drops the click of a tap that lands while the page still bounces from a scroll.
+  await page.evaluate(() => window.addEventListener('click', (event) => {
+    if (event.target.closest('#view-tabs')) event.stopImmediatePropagation();
+  }, true));
+  await page.getByRole('tab', { name: 'Favourites' }).click();
+  await expect(page.getByRole('tab', { name: 'Favourites' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#favourites-view')).toBeVisible();
+  await expect(page.locator('#view-tabs')).not.toHaveClass(/is-lifted/);
+});
+
+test('a tab bar tab still opens from the keyboard', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Favourites' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'Favourites' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#favourites$/);
+});
+
 // ---- Several events: Mock Winter Swing 2026 (#512) runs at the same time. Its bib 1 is
 // Katherine Johnson; 12 Dorothy Vaughan, 13 Margaret Hamilton and 14 Claude Shannon only dance there.
 
