@@ -428,33 +428,42 @@ function ordinal(number) {
 
 // Prelims and semis have one list per role, finals a single list of couples.
 // A chief judge only scores to break a tie, and that score is in `raws`.
+// A list can come without judges: event 474's History Jack&Jill prelim judged only its
+// leaders, and listed its followers with no judges, scores or state. Such a list is
+// `unscored`, and so is each of its rows, rather than a field of no-callbacks.
 async function fetchRoundResults(roundId) {
   const round = await apiGet('round.result', { round: roundId });
   const kind = round.is_final ? 'final' : 'callback';
   const lists = round.lists || [];
   const roleLabels = kind === 'callback' && lists.length === 2 ? ['Leaders', 'Followers'] : [];
-  const tables = lists.map((list, listIndex) => ({
-    label: roleLabels[listIndex] || '',
-    judges: list.judges.map((judge) => ({ initials: judge.name.short, name: judge.name.long, chief: Boolean(judge.cj) })),
-    rows: list.rows.map((row) => {
-      const marks = (kind === 'final' ? row.places : row.prelimscores) || [];
-      return {
-        bib: String(row.dancer?.bib ?? ''),
-        name: row.dancer?.fullname || '',
-        partnerBib: String(row.partner?.bib ?? ''),
-        partnerName: row.partner?.fullname || '',
-        state: row.state || '',
-        result: kind === 'final' ? ordinal(row.total) : String(row.total ?? ''),
-        placement: kind === 'final' ? row.total : null,
-        scores: list.judges.map((judge, index) => {
-          const raw = row.raws?.[index];
-          if (raw !== null && raw !== undefined) return { value: String(raw), tiebreak: true };
-          const mark = marks[index];
-          return { value: kind === 'final' ? String(mark ?? '') : prelimScoreLabel(mark), tiebreak: false };
-        }),
-      };
-    }),
-  })).filter((table) => table.rows.length);
+  const tables = lists.map((list, listIndex) => {
+    const judges = list.judges || [];
+    const unscored = !judges.length;
+    return {
+      label: roleLabels[listIndex] || '',
+      unscored,
+      judges: judges.map((judge) => ({ initials: judge.name?.short || '', name: judge.name?.long || '', chief: Boolean(judge.cj) })),
+      rows: (list.rows || []).map((row) => {
+        const marks = (kind === 'final' ? row.places : row.prelimscores) || [];
+        return {
+          bib: String(row.dancer?.bib ?? ''),
+          name: row.dancer?.fullname || '',
+          partnerBib: String(row.partner?.bib ?? ''),
+          partnerName: row.partner?.fullname || '',
+          state: row.state || '',
+          unscored,
+          result: unscored ? '' : kind === 'final' ? ordinal(row.total) : String(row.total ?? ''),
+          placement: kind === 'final' && !unscored ? row.total : null,
+          scores: judges.map((judge, index) => {
+            const raw = row.raws?.[index];
+            if (raw !== null && raw !== undefined) return { value: String(raw), tiebreak: true };
+            const mark = marks[index];
+            return { value: kind === 'final' ? String(mark ?? '') : prelimScoreLabel(mark), tiebreak: false };
+          }),
+        };
+      }),
+    };
+  }).filter((table) => table.rows.length);
   if (!tables.length) throw new Error(`No results found for round ${roundId}.`);
   return { id: String(roundId), kind, tables };
 }
@@ -473,6 +482,7 @@ function findPersonResult(page, bib, follower = '', shared = false) {
     if (!row) continue;
     return {
       kind: page.kind,
+      ...(row.unscored ? { unscored: true } : {}),
       value: row.result,
       placement: row.placement,
       fieldSize: table.rows.length,
@@ -1240,6 +1250,7 @@ function hasResult(result) {
 }
 
 function callbackOutcome(result) {
+  if (result.unscored) return { kind: 'unscored', short: 'Not judged', long: 'Not judged' };
   const alternate = result.state.match(/^alt\s*(\d+)$/i);
   if (/^cb$/i.test(result.state)) return { kind: 'callback', short: 'CB', long: 'Callback' };
   if (alternate) return { kind: 'alternate', short: `Alt ${alternate[1]}`, long: `Alternate ${alternate[1]}` };
@@ -2299,8 +2310,8 @@ function renderRoundStandings(data) {
     const rows = table.rows.map((row, index) => {
       const partners = [matchWatched({ bib: row.bib, name: row.name }), matchWatched({ bib: row.partnerBib, name: row.partnerName })];
       const watched = partners.find((key) => key && key === focusBib) || partners[0] || partners[1];
-      const rank = data.kind === 'final' ? row.placement || index + 1 : 1 + totals.filter((total) => total > totals[index]).length;
-      const outcome = data.kind === 'final'
+      const rank = table.unscored ? '' : data.kind === 'final' ? row.placement || index + 1 : 1 + totals.filter((total) => total > totals[index]).length;
+      const outcome = data.kind === 'final' || table.unscored
         ? ''
         : (() => { const callback = callbackOutcome(row); return `<span class="round-result ${callback.kind}">${callback.short}${row.result ? ` · Σ${escapeHtml(row.result)}` : ''}</span>`; })();
       const marks = shown.map((judge) => {
@@ -2312,10 +2323,11 @@ function renderRoundStandings(data) {
       const dancer = (name, bib) => `<span class="standing-name">${escapeHtml(name)}${bib ? ` <span class="standing-bib">#${escapeHtml(bib)}</span>` : ''}</span>`;
       const names = dancer(row.name, row.bib) + (row.partnerName ? dancer(row.partnerName, row.partnerBib) : '');
       const place = data.kind === 'final' ? placeClass(rank) : '';
-      return `<li class="standing${watched ? ' is-watched' : ''}${place ? ` ${place}` : ''}"${watched ? ` data-focus-key="${escapeHtml(watched)}"` : ''}><span class="standing-rank">${data.kind === 'final' ? renderPlacement(ordinal(rank)) : rank}</span><span class="standing-main">${names}<span class="standing-marks">${marks}</span></span>${outcome}</li>`;
+      return `<li class="standing${watched ? ' is-watched' : ''}${place ? ` ${place}` : ''}"${watched ? ` data-focus-key="${escapeHtml(watched)}"` : ''}><span class="standing-rank">${data.kind === 'final' && rank ? renderPlacement(ordinal(rank)) : rank}</span><span class="standing-main">${names}<span class="standing-marks">${marks}</span></span>${outcome}</li>`;
     }).join('');
     const label = table.label ? `${table.label} <span class="of-heats">${table.rows.length}</span>` : `${table.rows.length} couples`;
-    return `<section class="group"><h2 class="group-title">${label}</h2>${legend}<ol class="standings panel">${rows}</ol></section>`;
+    const note = table.unscored ? '<p class="judge-legend">Not judged in this round.</p>' : legend;
+    return `<section class="group"><h2 class="group-title">${label}</h2>${note}<ol class="standings panel">${rows}</ol></section>`;
   });
   return tables.join('');
 }

@@ -46,6 +46,9 @@ const INITIAL_STATE = {
   // The round list marks rounds as published, but the event still withholds their results
   // (as event 467 did): every results request fails with error 42.
   resultsWithheld: false,
+  // The prelim judged only its leaders: its followers list comes without judges, scores or
+  // state (as event 474's History Jack&Jill prelim did).
+  followersUnjudged: false,
   // The winter event's Intermediate prelim is scored.
   winterResultsReleased: false,
   // The winter event's participant info requests fail (a server error).
@@ -280,7 +283,9 @@ function roundResult(roundId, state) {
       is_final: false,
       lists: [
         { judges: JUDGES, rows: [row(1, 2, ['YES', 'YES'], 'cb'), row(3, 1, ['NO', 'A1'], 'alt1')] },
-        { judges: JUDGES, rows: [row(2, 2, ['YES', 'YES'], 'cb'), row(4, 0, ['NO', 'NO'], '')] },
+        state.followersUnjudged
+          ? { rows: [2, 4].map((bib) => ({ dancer: dancer(bib), total: 0, state: '', scratched: false })) }
+          : { judges: JUDGES, rows: [row(2, 2, ['YES', 'YES'], 'cb'), row(4, 0, ['NO', 'NO'], '')] },
       ],
     });
   }

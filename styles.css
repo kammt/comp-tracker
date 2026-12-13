@@ -204,7 +204,7 @@ button.round-row:active { background: var(--row-active); }
 .round-result small { font-weight: 500; opacity: .75; }
 .round-result.callback { color: var(--mint-strong); background: rgba(22,131,92,.12); }
 .round-result.alternate { color: var(--amber); background: rgba(176,122,0,.14); }
-.round-result.no-callback { color: var(--muted); background: rgba(101,115,110,.14); }
+.round-result.no-callback, .round-result.unscored { color: var(--muted); background: rgba(101,115,110,.14); }
 .round-result.final { color: var(--on-accent); background: var(--mint); }
 .round-result.final.place-1, .placement.place-1, .standing.place-1 .standing-rank { background: var(--gold); }
 .round-result.final.place-2, .placement.place-2, .standing.place-2 .standing-rank { background: var(--silver); }
@@ -459,7 +459,7 @@ html, body { overscroll-behavior-y: contain; }
 	.change-label { color: var(--on-accent); }
 	.round-result.callback, .round-watch { background: rgba(111,224,169,.16); }
 	.round-result.alternate { background: rgba(245,196,81,.16); }
-	.round-result.no-callback { background: rgba(142,152,147,.16); }
+	.round-result.no-callback, .round-result.unscored { background: rgba(142,152,147,.16); }
 	.tab[aria-selected="true"] { background: var(--chip); box-shadow: none; }
 	.nav-actions > .nav-icon-accent { background: linear-gradient(rgba(255,255,255,.35), transparent 60%), var(--mint); }
 	.dialog { box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-rim), 0 24px 80px rgba(0,0,0,.7); }

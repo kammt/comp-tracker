@@ -122,6 +122,30 @@ test('shows results once they are released', async ({ page, setMock }) => {
   await expect(marks).toHaveText(['ABYes', 'CDYes']);
 });
 
+test('shows a list the judges did not score as not judged', async ({ page, setMock }) => {
+  await setMock({ resultsReleased: true, followersUnjudged: true });
+  await openEvent(page);
+  await addByBib(page, '1');
+  await addByBib(page, '2');
+  await expect(page.locator('#status-banner')).not.toContainText('could not');
+  const prelim = (name) => competition(card(page, name), 'Novice Jack&Jill').locator('.round-row', { hasText: 'prelim' });
+  await expect(prelim('Ada Lovelace').locator('.round-result')).toHaveText('CB · Σ2');
+  await expect(prelim('Grace Hopper').locator('.round-result')).toHaveText('Not judged');
+
+  await page.locator('#show-results-button').click();
+  const grace = page.locator('#results-list .participant', { hasText: 'Grace Hopper' });
+  const graceRow = competition(grace, 'Novice Jack&Jill').locator('.round-results', { hasText: 'prelim' });
+  await expect(graceRow.locator('.round-result')).toHaveText('Not judged');
+  await expect(graceRow.locator('.judge-mark')).toHaveCount(0);
+
+  // The round lists the followers without ranks or scores.
+  await graceRow.locator('.round-link').click();
+  const followers = page.locator('#rounds-content .group', { hasText: 'Followers' });
+  await expect(followers.locator('.judge-legend')).toHaveText('Not judged in this round.');
+  await expect(followers.locator('.standing-rank').first()).toHaveText('');
+  await expect(followers.locator('.round-result')).toHaveCount(0);
+});
+
 test('loads every competitor\'s name and adds one by name', async ({ page }) => {
   await openEvent(page);
   await page.locator('#add-person-button').click();
