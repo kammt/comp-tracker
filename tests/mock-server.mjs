@@ -32,6 +32,9 @@ const INITIAL_STATE = {
   routinesBroken: false,
   // The Strictly final is scored. Charles dances it twice: with Lise Meitner and with Hedy.
   strictlyFinalScored: false,
+  // The Strictly final's results are out, but the judges didn't place it: its one list comes without
+  // judges and every total is 0 (as event 450's Strictly Battle final did).
+  strictlyFinalUnjudged: false,
   // Hedy Lamarr entered the Jack&Jill late, so she has a bib from then on.
   hedyRegistered: false,
   // Someone else called Hedy Lamarr entered the Jack&Jill.
@@ -161,7 +164,7 @@ function roundsList(state) {
     { id: FINAL, name: 'Novice Jack&Jill final', heats: state.resultsReleased ? 1 : 0, results_published: state.jackJillFinalScored, start: start('18:00') },
     { id: PRELIM, name: 'Novice Jack&Jill prelim', heats: 3, results_published: state.resultsReleased, start: start('10:00') },
     { id: STRICTLY_PRELIM, name: 'Strictly Novice prelim', heats: 2, results_published: state.resultsReleased, start: start('12:00') },
-    { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: state.resultsReleased ? 1 : 0, results_published: state.strictlyFinalScored, start: start('19:00') },
+    { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: state.resultsReleased ? 1 : 0, results_published: state.strictlyFinalScored || state.strictlyFinalUnjudged, start: start('19:00') },
     { id: ROUTINES_FINAL, name: 'Routines final', heats: 1, results_published: false, start: start('20:00') },
     ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: 1, results_published: false, start: start('21:00') }] : []),
   ];
@@ -309,6 +312,11 @@ function roundResult(roundId, state) {
       ? [row(grace, 2, ['YES', 'YES'], 'cb'), row(SECOND_COUPLE, 2, ['YES', 'YES'], 'cb'), row(rozsa, 1, ['A1', 'NO'], 'alt1'), row(hedy, 1, ['NO', 'A1'], 'alt1'), row(mary, 0, ['NO', 'NO'], '')]
       : [row(grace, 2, ['YES', 'YES'], 'cb'), row(hedy, 2, ['YES', 'YES'], 'cb'), row(rozsa, 1, ['A1', 'NO'], 'alt1'), row(mary, 0, ['NO', 'NO'], '')];
     return ok({ is_final: false, lists: [{ judges: JUDGES, rows }] });
+  }
+  if (roundId === String(STRICTLY_FINAL) && state.strictlyFinalUnjudged) {
+    const row = (couple) => ({ dancer: dancer(couple.leader), partner: { bib: null, fullname: couple.follower }, total: 0, scratched: false });
+    const [grace, , , hedy] = STRICTLY;
+    return ok({ is_final: true, lists: [{ rows: [row(SECOND_COUPLE), row(grace), row(hedy)] }] });
   }
   if (roundId === String(STRICTLY_FINAL) && state.strictlyFinalScored) {
     const [grace, , , hedy] = STRICTLY;

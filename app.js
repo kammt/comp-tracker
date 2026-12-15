@@ -1290,7 +1290,8 @@ function callbackOutcome(result) {
 
 function renderRoundResultChip(result) {
   if (!hasResult(result)) return '';
-  if (result.kind === 'final') {
+  // A final the judges didn't place falls through to "Not judged", like an unscored prelim.
+  if (result.kind === 'final' && !result.unscored) {
     return `<span class="round-result final ${placeClass(result.placement)}">${escapeHtml(result.value)}<small> of ${result.fieldSize}</small></span>`;
   }
   const outcome = callbackOutcome(result);
@@ -1333,7 +1334,8 @@ function renderCompetitionResults(competition, participant) {
   const meta = [competitionMeta(competition), partner].filter(Boolean).join(' · ');
   // Newest round first, so the final (the result that matters most) leads.
   const rounds = [...danced].reverse().map((round) => renderRoundResults(round, participant, competition)).join('');
-  const placement = final ? `<span class="placement ${placeClass(final.result.placement)}" aria-label="Final placement ${escapeHtml(final.result.value)} of ${final.result.fieldSize}"><span>${renderPlacement(final.result.value)}</span><small>of ${final.result.fieldSize}</small></span>` : '';
+  let placement = final ? `<span class="placement ${placeClass(final.result.placement)}" aria-label="Final placement ${escapeHtml(final.result.value)} of ${final.result.fieldSize}"><span>${renderPlacement(final.result.value)}</span><small>of ${final.result.fieldSize}</small></span>` : '';
+  if (final?.result.unscored) placement = renderRoundResultChip(final.result);
   // Judges are shown by initials; their full names are listed once per competition.
   const judges = new Map();
   danced.forEach((round) => (hasResult(round.result) ? round.result.judges : []).forEach((judge) => judges.set(judge.initials, judge)));

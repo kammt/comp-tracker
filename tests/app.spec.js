@@ -437,6 +437,21 @@ test('gives a follower their own result when their leader dances twice', async (
   await expect(competition(results, 'Strictly Novice').locator('.placement')).toHaveText('3rdof 3');
 });
 
+test('shows a final the judges did not place as not judged', async ({ page, setMock }) => {
+  await setMock({ resultsReleased: true, strictlyFinalUnjudged: true });
+  await openEvent(page);
+  await addByBib(page, '2');
+  const strictly = competition(card(page, 'Grace Hopper'), 'Strictly Novice');
+  await expect(strictly.locator('.comp-progress')).toHaveText('finalNot judged');
+  await expect(strictly.locator('.round-row', { hasText: 'final' }).locator('.round-result')).toHaveText('Not judged');
+  await expect(strictly).not.toContainText('of 3');
+
+  await page.locator('#show-results-button').click();
+  const results = competition(page.locator('#results-list .participant', { hasText: 'Grace Hopper' }), 'Strictly Novice');
+  await expect(results.locator('.placement')).toHaveCount(0);
+  await expect(results.locator('.comp-row .round-result')).toHaveText('Not judged');
+});
+
 test('keeps a follower out of the rounds only their leader\'s other couple made', async ({ page, setMock }) => {
   // Charles dances the Strictly prelim with Hedy (heat 2) and with Lise (heat 1).
   await setMock({ charlesTwiceInPrelim: true });
