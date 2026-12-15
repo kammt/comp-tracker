@@ -1110,8 +1110,24 @@ function escapeHtml(value) {
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
+// The watch list entries that are you: the dancer your SwingPoints account is linked to, matched
+// by name like a favourite. There is one at each event you compete at.
+function myQueries() {
+  const me = favourites?.me;
+  if (!me || !state) return new Set();
+  const people = state.watchList.map((query) => ({ query, name: personName(query) }));
+  return new Set(matchFavourites([me], people)[0].people.map((person) => person.query));
+}
+
 // The watch list order: `state.watchList` keeps people in the order they were added.
+// Your own cards come first, whatever the order.
 function sortedResults(results) {
+  const mine = myQueries();
+  const pinned = (list) => [...list.filter((item) => mine.has(item.query)), ...list.filter((item) => !mine.has(item.query))];
+  return pinned(sortedByOrder(results));
+}
+
+function sortedByOrder(results) {
   const position = new Map((state?.watchList || []).map((query, index) => [query, index]));
   const byAdded = (a, b) => (position.get(a.query) ?? Infinity) - (position.get(b.query) ?? Infinity);
   const sorted = [...results];
@@ -1155,6 +1171,7 @@ function renderResults() {
     return;
   }
   const showChangeTime = sortOrder() === 'changed';
+  const mine = myQueries();
   // Each person is a grouped list: a header row, then one row per competition. Expanded,
   // every competition also lists its rounds as indented rows that open the round.
   elements.results.innerHTML = sortedResults(results).map((participant, index) => {
@@ -1162,10 +1179,10 @@ function renderResults() {
     const bodyId = `person-body-${index}`;
     const changedTime = showChangeTime && participant.changedAt ? ` · ${escapeHtml(formatTime(participant.changedAt, true))}` : '';
     return `
-    <article class="participant${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}" data-person="${escapeHtml(participant.query)}">
+    <article class="participant${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}${mine.has(participant.query) ? ' is-me' : ''}" data-person="${escapeHtml(participant.query)}">
       <button class="swipe-delete" type="button" data-swipe-delete="${escapeHtml(participant.query)}" tabindex="-1" aria-hidden="true">${TRASH_ICON}</button>
       <div class="swipe-track">
-      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button>${eventTag(keyEvent(participant.query), 'participant-event')}</h2>${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
+      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button>${eventTag(keyEvent(participant.query), 'participant-event')}</h2>${mine.has(participant.query) ? '<span class="you-label">You</span>' : ''}${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
       <div id="${bodyId}" class="participant-body panel">${renderParticipantBody(participant, collapsed)}</div>
       </div>
     </article>`;
@@ -2482,14 +2499,18 @@ const FAVOURITES_KEY = 'comptracker-favourites';
 const SWINGPOINTS_LOGIN = `mutation authenticate($serviceName: String!, $params: AuthenticateParamsInput!) {
   authenticate(serviceName: $serviceName, params: $params) { tokens { accessToken } }
 }`;
+const SWINGPOINTS_DANCER_FIELDS = 'fullName wsdcId roles highestDivision { totalPoints division { name } }';
 const SWINGPOINTS_FOLLOWED = `query FollowedDancers($first: Int, $after: String) {
   getUser { followedDancers(first: $first, after: $after) {
     pageInfo { endCursor hasNextPage }
-    edges { node { fullName wsdcId roles highestDivision { totalPoints division { name } } } }
+    edges { node { ${SWINGPOINTS_DANCER_FIELDS} } }
   } }
 }`;
+// The dancer the account is linked to: the WSDC number set as "your profile" in the SwingPoints app.
+const SWINGPOINTS_PROFILE = `query ProfileDancer { getUser { profileDancer { ${SWINGPOINTS_DANCER_FIELDS} } } }`;
 
-// Favourites outlive the event, so they have their own record and a reset keeps them.
+// Favourites outlive the event, so they have their own record and a reset keeps them. Besides the
+// followed `dancers`, it holds `me`: the account's own dancer, or null if it has none set.
 let favourites = readFavourites();
 // The saved login's email: undefined until the vault has been read, null when there is none.
 let savedLoginEmail;
@@ -2544,9 +2565,20 @@ async function swingPointsRequest(query, variables, token) {
 
 const FAVOURITE_ROLES = { leader: 'Leader', follower: 'Follower' };
 
-// Logs in (the password goes to SwingPoints only, over HTTPS) and reads every followed dancer.
-// The access token is kept for this sync only.
-async function fetchFollowedDancers({ email, password }) {
+function swingPointsDancer(node) {
+  if (!node?.fullName) return null;
+  return {
+    name: cleanName(node.fullName),
+    wsdcId: node.wsdcId ? String(node.wsdcId) : '',
+    roles: (node.roles || []).map((role) => FAVOURITE_ROLES[String(role).toLowerCase()] || String(role)),
+    division: node.highestDivision?.division?.name || '',
+    points: Number.isFinite(node.highestDivision?.totalPoints) ? node.highestDivision.totalPoints : null,
+  };
+}
+
+// Logs in (the password goes to SwingPoints only, over HTTPS) and reads the account's own dancer
+// and every followed dancer. The access token is kept for this sync only.
+async function fetchSwingPoints({ email, password }) {
   let token;
   try {
     const data = await swingPointsRequest(SWINGPOINTS_LOGIN, { serviceName: 'password', params: { user: { email }, password } });
@@ -2557,6 +2589,8 @@ async function fetchFollowedDancers({ email, password }) {
     throw error;
   }
   if (!token) throw Object.assign(new Error('SwingPoints did not accept the login.'), { login: true });
+  const profile = await swingPointsRequest(SWINGPOINTS_PROFILE, {}, token);
+  const me = swingPointsDancer(profile?.getUser?.profileDancer);
   const dancers = [];
   let after = null;
   // A cap on pages, in case the API ever keeps saying there is more.
@@ -2565,19 +2599,13 @@ async function fetchFollowedDancers({ email, password }) {
     const connection = data?.getUser?.followedDancers;
     if (!connection) throw new Error('SwingPoints did not return your followed dancers.');
     (connection.edges || []).forEach(({ node }) => {
-      if (!node?.fullName) return;
-      dancers.push({
-        name: cleanName(node.fullName),
-        wsdcId: node.wsdcId ? String(node.wsdcId) : '',
-        roles: (node.roles || []).map((role) => FAVOURITE_ROLES[String(role).toLowerCase()] || String(role)),
-        division: node.highestDivision?.division?.name || '',
-        points: Number.isFinite(node.highestDivision?.totalPoints) ? node.highestDivision.totalPoints : null,
-      });
+      const dancer = swingPointsDancer(node);
+      if (dancer) dancers.push(dancer);
     });
     if (!connection.pageInfo?.hasNextPage || !connection.pageInfo.endCursor) break;
     after = connection.pageInfo.endCursor;
   }
-  return dancers.sort((a, b) => nameCollator.compare(a.name, b.name));
+  return { me, dancers: dancers.sort((a, b) => nameCollator.compare(a.name, b.name)) };
 }
 
 // ---- The SwingPoints login, kept encrypted on this device ----
@@ -2681,7 +2709,7 @@ function nameKey(name) {
 function renderFavourites() {
   const loginKnown = savedLoginEmail !== undefined;
   const hasLogin = Boolean(savedLoginEmail);
-  const dancers = favourites?.dancers || [];
+  const dancers = followedDancers();
   elements.swingPointsForm.hidden = !loginKnown || hasLogin;
   elements.favouritesRefresh.hidden = !hasLogin;
   elements.favouritesAccount.hidden = !hasLogin && !favourites;
@@ -2698,11 +2726,18 @@ function renderFavourites() {
     elements.favouritesList.innerHTML = hasLogin ? '<div class="empty-state">Tap ↻ to sync your favourites.</div>' : '';
     return;
   }
-  if (!dancers.length) {
-    elements.favouritesList.innerHTML = '<div class="empty-state">You do not follow anyone on SwingPoints yet.</div>';
+  const following = dancers.length
+    ? `<ul class="favourites">${dancers.map(renderFavourite).join('')}</ul>`
+    : '<div class="empty-state">You do not follow anyone on SwingPoints yet.</div>';
+  // Favourites synced before the own dancer was read have no `me` at all: nothing to say until the next sync.
+  if (favourites.me === undefined) {
+    elements.favouritesList.innerHTML = following;
     return;
   }
-  elements.favouritesList.innerHTML = `<ul class="favourites">${dancers.map(renderFavourite).join('')}</ul>`;
+  const you = favourites.me
+    ? `<ul class="favourites">${renderFavourite(favourites.me)}</ul><p class="list-section-note">When you compete, add yourself from Add person → By name. Your card stays at the top of the watch list.</p>`
+    : '<p class="list-section-note list-section-empty">Your SwingPoints account has no dancer profile. Set your WSDC number as your profile in the SwingPoints app, then sync again to add yourself at events.</p>';
+  elements.favouritesList.innerHTML = `<h2 class="list-section-title">You</h2>${you}<h2 class="list-section-title">Following</h2>${following}`;
 }
 
 function renderFavourite(dancer) {
@@ -2747,9 +2782,10 @@ async function runFavouritesSync(newLogin) {
     status('Sign in to SwingPoints to sync your favourites.');
     return;
   }
+  let me;
   let dancers;
   try {
-    dancers = await fetchFollowedDancers(login);
+    ({ me, dancers } = await fetchSwingPoints(login));
   } catch (error) {
     if (error.login && !newLogin) {
       // The password was changed on SwingPoints, or the account is gone: ask for it again.
@@ -2774,10 +2810,11 @@ async function runFavouritesSync(newLogin) {
     }
     elements.swingPointsPassword.value = '';
   }
-  favourites = { dancers, syncedAt: new Date().toISOString() };
+  favourites = { me, dancers, syncedAt: new Date().toISOString() };
   saveFavourites();
   renderFavourites();
-  status(`Synced ${dancers.length} favourite${dancers.length === 1 ? '' : 's'} from SwingPoints.${storageNote}`);
+  const count = followedDancers().length;
+  status(`Synced ${count} favourite${count === 1 ? '' : 's'} from SwingPoints.${storageNote}`);
 }
 
 async function signOutOfSwingPoints() {
@@ -2837,27 +2874,41 @@ function matchFavourites(dancers, people) {
   });
 }
 
-// Favourites matched against each event's competitor list on its own: a dancer competing at
-// two events is two matches, not one ambiguous one.
-function favouriteMatches() {
-  if (!favourites?.dancers?.length) return [];
-  return loadedRosters().flatMap((event) => matchFavourites(favourites.dancers, rosterPeople(event)));
+// The dancers followed on SwingPoints, without the account's own dancer if it follows itself.
+function followedDancers() {
+  const me = favourites?.me;
+  return (favourites?.dancers || []).filter((dancer) => !(me?.wsdcId && dancer.wsdcId === me.wsdcId));
 }
 
-// Favourites who compete at an event where none of their matching bibs is watched yet.
-function unwatchedFavourites() {
-  const unwatched = favouriteMatches()
+// Favourites matched against each event's competitor list on its own: a dancer competing at
+// two events is two matches, not one ambiguous one.
+function favouriteMatches(dancers = followedDancers()) {
+  if (!dancers.length) return [];
+  return loadedRosters().flatMap((event) => matchFavourites(dancers, rosterPeople(event)));
+}
+
+// The account's own dancer, found on the competitor lists the same way.
+function myMatches() {
+  return favourites?.me ? favouriteMatches([favourites.me]) : [];
+}
+
+// Dancers who compete at an event where none of their matching bibs is watched yet.
+function unwatchedDancers(matches) {
+  const unwatched = matches
     .filter((match) => match.people.length && !match.people.some((person) => isWatched(rosterQuery(person), person.name)));
   return [...new Set(unwatched.map((match) => match.dancer))];
 }
 
 // Banner in Add person → By name, once the competitor list is loaded.
 function renderFavouritesBanner() {
-  const count = unwatchedFavourites().length;
-  elements.favouritesBanner.hidden = count === 0;
-  if (count) elements.favouritesBannerCopy.textContent = count === 1
-    ? '1 favourite here isn\'t on your watch list yet.'
-    : `${count} favourites here aren't on your watch list yet.`;
+  const count = unwatchedDancers(favouriteMatches()).length;
+  const me = unwatchedDancers(myMatches()).length > 0;
+  elements.favouritesBanner.hidden = count === 0 && !me;
+  const favouritesText = `${count} favourite${count === 1 ? '' : 's'}`;
+  if (me) elements.favouritesBannerCopy.textContent = count
+    ? `You and ${favouritesText} here aren't on your watch list yet.`
+    : 'You compete here but aren\'t on your watch list yet.';
+  else if (count) elements.favouritesBannerCopy.textContent = `${favouritesText} here ${count === 1 ? 'isn\'t' : 'aren\'t'} on your watch list yet.`;
 }
 
 function renderBulkDialog() {
@@ -2869,23 +2920,32 @@ function renderBulkDialog() {
     updateBulkSubmit();
     return;
   }
-  const found = favouriteMatches().filter((match) => match.people.length);
+  const dancers = followedDancers();
+  // The account's own dancer comes first, marked as you.
+  const mine = myMatches().filter((match) => match.people.length).map((match) => ({ ...match, me: true }));
+  const found = favouriteMatches(dancers).filter((match) => match.people.length);
   const foundDancers = new Set(found.map((match) => match.dancer));
-  const missing = favourites.dancers.filter((dancer) => !foundDancers.has(dancer)).map((dancer) => ({ dancer }));
+  const missing = dancers.filter((dancer) => !foundDancers.has(dancer)).map((dancer) => ({ dancer }));
   const seen = new Set();
-  const rows = found.flatMap(({ dancer, people }) => people.filter((person) => !seen.has(rosterQuery(person)) && seen.add(rosterQuery(person))).map((person) => {
+  const rows = [...mine, ...found].flatMap(({ dancer, people, me }) => people.filter((person) => !seen.has(rosterQuery(person)) && seen.add(rosterQuery(person))).map((person) => {
     const query = rosterQuery(person);
     const onList = isWatched(query, person.name);
     const ambiguous = people.length > 1;
     let hint = '';
-    if (ambiguous) hint = `Several competitors match ${dancer.name}`;
+    if (ambiguous) hint = me ? 'Several competitors match your name' : `Several competitors match ${dancer.name}`;
     else if (nameKey(person.name) !== nameKey(dancer.name)) hint = `On SwingPoints: ${dancer.name}`;
-    return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${escapeHtml(person.name)}${eventTag(person.eventId, 'suggestion-event')}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
+    const name = me ? `<span class="bulk-me">${escapeHtml(person.name)}<span class="you-label">You</span></span>` : escapeHtml(person.name);
+    return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${name}${eventTag(person.eventId, 'suggestion-event')}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
   }));
-  const total = favourites.dancers.length;
+  const total = dancers.length;
   const many = state.events.length > 1;
+  const where = many ? eventsNameText() : eventTitleOf(state.events[0]);
   const oldest = rosters.map((event) => event.roster.fetchedAt).sort()[0];
-  let copy = `${foundDancers.size} of your ${total} favourite${total === 1 ? '' : 's'} ${foundDancers.size === 1 ? 'competes' : 'compete'} at ${many ? eventsNameText() : eventTitleOf(state.events[0])}. Competitor list${rosters.length > 1 ? 's' : ''} loaded ${formatTime(oldest)}.`;
+  const favouritesText = `${foundDancers.size} of your ${total} favourite${total === 1 ? '' : 's'}`;
+  let copy;
+  if (!mine.length) copy = `${favouritesText} ${foundDancers.size === 1 ? 'competes' : 'compete'} at ${where}.`;
+  else copy = total ? `You and ${favouritesText} compete at ${where}.` : `You compete at ${where}.`;
+  copy += ` Competitor list${rosters.length > 1 ? 's' : ''} loaded ${formatTime(oldest)}.`;
   const partial = rosters.filter((event) => event.roster.partial);
   if (partial.length) copy += ` No start lists are public yet${many ? ` at ${partial.map(eventTitleOf).join(' and ')}` : ''}, so only the first ${ROSTER_SEARCH_LIMIT} registered people were checked.`;
   const missingRosters = state.events.filter((event) => !event.roster);
@@ -2974,9 +3034,11 @@ function reorderDetail(query) {
   return `<span class="reorder-bib">${escapeHtml(bibLabel(query))}</span>${eventTag(keyEvent(query))}`;
 }
 
+// Your own cards stay at the top whatever the order, so they are not in the sheet.
 function openReorderDialog() {
   if (!state) return;
-  elements.reorderList.innerHTML = customOrder().map((query) => {
+  const mine = myQueries();
+  elements.reorderList.innerHTML = customOrder().filter((query) => !mine.has(query)).map((query) => {
     const name = escapeHtml(personName(query));
     return `<li class="reorder-item" data-query="${escapeHtml(query)}"><span class="reorder-rank"></span><span class="reorder-name">${name}<small>${reorderDetail(query)}</small></span><button class="reorder-top" type="button" data-move-top aria-label="Move ${name} to the top">${TO_TOP_ICON}</button><button class="reorder-handle" type="button" data-drag-handle>${GRIP_ICON}</button></li>`;
   }).join('');
@@ -2997,7 +3059,9 @@ function numberReorderItems() {
 // Every move is saved at once, so closing the sheet any way keeps it.
 function saveReorder() {
   numberReorderItems();
-  state.customOrder = [...elements.reorderList.children].map((item) => item.dataset.query);
+  // Your own cards, left out of the sheet, keep the top of the order they are shown at.
+  const mine = myQueries();
+  state.customOrder = [...customOrder().filter((query) => mine.has(query)), ...[...elements.reorderList.children].map((item) => item.dataset.query)];
   saveState();
   renderAll();
 }

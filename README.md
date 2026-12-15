@@ -10,7 +10,7 @@ Instead of searching for each person on the event wall one by one, you build a w
 - **Progress at a glance:** see each person's competitions, role, partner, rounds made, heat numbers and results.
 - **Heat lists and results:** browse every round of the event, with heat lists and every judge's scores once results are published.
 - **Sort your way:** by when people were added, by name, by latest changes, or in your own order.
-- **SwingPoints favourites:** see the dancers you follow on [SwingPoints](https://apps.apple.com/app/swingpoints/id1214670404) and add the ones competing at the event in one go. SwingPoints has no public API, so this may stop working if its app changes.
+- **SwingPoints favourites:** see the dancers you follow on [SwingPoints](https://apps.apple.com/app/swingpoints/id1214670404) and add the ones competing at the event in one go. If your account has your own WSDC number set as its profile, you can add yourself the same way, and your card always stays at the top of the watch list. SwingPoints has no public API, so this may stop working if its app changes.
 - **Change highlighting:** people whose results changed are marked after a refresh.
 - **Refresh on demand:** results only update when you ask, so the app never polls scoring.dance in the background.
 - **Works like an app:** add it to your home screen. The last fetched results stay visible offline.

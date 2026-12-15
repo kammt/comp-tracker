@@ -60,6 +60,8 @@ const INITIAL_STATE = {
   winterInfoBroken: false,
   // The winter event's round list requests fail (a server error).
   winterRoundsBroken: false,
+  // The SwingPoints account has a dancer profile set: Grace Hopper, who also follows herself.
+  swingPointsProfile: false,
 };
 const states = new Map();
 
@@ -346,7 +348,9 @@ const FOLLOWED = [
   { fullName: 'Someone Elsewhere', wsdcId: 1003, roles: ['LEADER', 'FOLLOWER'], highestDivision: null },
 ];
 
-function swingPoints({ query, variables }, authorization) {
+const PROFILE_DANCER = { fullName: 'Grace Hopper', wsdcId: 2002, roles: ['FOLLOWER'], highestDivision: { totalPoints: 3, division: { name: 'Novice' } } };
+
+function swingPoints({ query, variables }, authorization, state) {
   if (query.includes('authenticate')) {
     const { user, password } = variables.params;
     if (user.email !== SWINGPOINTS_LOGIN.email || password !== SWINGPOINTS_LOGIN.password) {
@@ -354,10 +358,14 @@ function swingPoints({ query, variables }, authorization) {
     }
     return { data: { authenticate: { tokens: { accessToken: TOKEN } } } };
   }
+  if (authorization !== `Bearer ${TOKEN}`) return { errors: [{ message: 'Not logged in' }], data: null };
+  if (query.includes('profileDancer')) {
+    return { data: { getUser: { profileDancer: state.swingPointsProfile ? PROFILE_DANCER : null } } };
+  }
   if (query.includes('followedDancers')) {
-    if (authorization !== `Bearer ${TOKEN}`) return { errors: [{ message: 'Not logged in' }], data: null };
+    const followed = state.swingPointsProfile ? [...FOLLOWED, PROFILE_DANCER] : FOLLOWED;
     // Two pages, so the app has to follow the cursor.
-    const page = variables.after === 'page-2' ? FOLLOWED.slice(1) : FOLLOWED.slice(0, 1);
+    const page = variables.after === 'page-2' ? followed.slice(1) : followed.slice(0, 1);
     const hasNextPage = variables.after !== 'page-2';
     return { data: { getUser: { followedDancers: {
       pageInfo: { endCursor: hasNextPage ? 'page-2' : null, hasNextPage },
@@ -392,7 +400,7 @@ const server = createServer(async (request, response) => {
       const api = rest.match(/^api\/([\w.]+)\.json$/);
       if (api) return send(response, 200, scoringDance(api[1], url.searchParams, stateOf(id)));
       if (rest === 'graphql' && request.method === 'POST') {
-        return send(response, 200, swingPoints(await readBody(request), request.headers.authorization));
+        return send(response, 200, swingPoints(await readBody(request), request.headers.authorization, stateOf(id)));
       }
       if (rest === 'state' && request.method === 'POST') {
         return send(response, 200, Object.assign(stateOf(id), await readBody(request)));

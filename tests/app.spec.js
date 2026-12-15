@@ -214,6 +214,55 @@ test('syncs SwingPoints favourites and adds those competing', async ({ page }) =
   await expect(card(page, 'Émilie du Châtelet')).toBeVisible();
 });
 
+test('adds yourself from your SwingPoints profile and keeps your card at the top', async ({ page, setMock }) => {
+  // The account's profile is Grace Hopper, who also follows herself.
+  await setMock({ swingPointsProfile: true });
+  await page.goto('/#favourites');
+  await page.locator('#swingpoints-email').fill('dancer@example.com');
+  await page.locator('#swingpoints-password').fill('correct horse');
+  await page.getByRole('button', { name: 'Sign in and sync' }).click();
+  await expect(page.locator('#favourites-status')).toHaveText('Synced 3 favourites from SwingPoints.');
+  await expect(page.locator('#favourites-list .list-section-title')).toHaveText(['You', 'Following']);
+  await expect(page.locator('#favourites-list .favourite-name')).toHaveText(['Grace Hopper', 'Alan Turing', 'Emilie du Chatelet', 'Someone Elsewhere']);
+  await expect(page.locator('#favourites-list .favourite').first()).toContainText('WSDC #2002 · Follower');
+
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Swing Open 2026/ }).click();
+  await addByBib(page, '1');
+  await expect(card(page, 'Ada Lovelace')).toBeVisible();
+
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await expect(page.locator('#favourites-banner-copy')).toHaveText('You and 2 favourites here aren\'t on your watch list yet.');
+  await page.locator('#favourites-banner-button').click();
+  await expect(page.locator('#bulk-copy')).toContainText('You and 2 of your 3 favourites compete at Mock Swing Open 2026.');
+  const you = page.locator('#bulk-list .bulk-item').first();
+  await expect(you).toContainText('Grace Hopper');
+  await expect(you.locator('.you-label')).toHaveText('You');
+  await expect(you.locator('input')).toBeChecked();
+  await expect(page.locator('#bulk-list .bulk-item', { hasText: 'Grace Hopper' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Add 3 people' }).click();
+
+  // A–Z, except that you come first.
+  const names = page.locator('#results .participant-toggle');
+  await expect(names).toHaveCount(4);
+  await page.locator('#sort-select').selectOption('name');
+  await expect(names).toHaveText(['Grace Hopper', 'Ada Lovelace', 'Alan Turing', 'Émilie du Châtelet']);
+  await expect(card(page, 'Grace Hopper').locator('.you-label')).toHaveText('You');
+  await expect(card(page, 'Ada Lovelace').locator('.you-label')).toHaveCount(0);
+  await page.locator('#sort-select').selectOption('recent');
+  await expect(names).toHaveText(['Grace Hopper', 'Émilie du Châtelet', 'Alan Turing', 'Ada Lovelace']);
+
+  // You aren't in the custom order sheet, and stay first whatever it says.
+  await page.locator('#sort-select').selectOption('custom');
+  await expect(page.locator('#reorder-list .reorder-name')).toHaveCount(3);
+  await expect(page.locator('#reorder-list')).not.toContainText('Grace Hopper');
+  await page.locator('#reorder-list .reorder-item', { hasText: 'Ada Lovelace' }).getByRole('button', { name: /to the top/ }).click();
+  await page.locator('#reorder-dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(names).toHaveText(['Grace Hopper', 'Ada Lovelace', 'Émilie du Châtelet', 'Alan Turing']);
+});
+
 function competition(person, title) {
   return person.locator('.competition').filter({ has: person.page().locator('.competition-title', { hasText: title }) });
 }

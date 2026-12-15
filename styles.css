@@ -379,6 +379,14 @@ html, body { overscroll-behavior-y: contain; }
 .favourite-tags { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
 .division-chip { padding: 2px 8px; color: var(--ink); background: var(--surface); border-radius: 999px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
 .division-chip small { color: var(--muted); font-size: inherit; font-weight: 500; }
+/* Favourites in sections: You (the account's own dancer), then Following. */
+.list-section-title { margin: 20px 16px 6px; color: var(--muted); font-family: inherit; font-size: .76rem; font-weight: 600; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; }
+.list-section-title:first-child { margin-top: 4px; }
+.list-section-note { margin: 6px 16px 0; color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.list-section-note.list-section-empty { margin: 0; padding: 12px 14px; color: var(--ink); background: var(--group); border-radius: 18px; box-shadow: var(--shadow); font-size: .86rem; }
+/* Marks the account's own dancer: on its watch list cards (always first) and in bulk add. */
+.you-label { flex: none; padding: 1px 7px; color: var(--on-accent); background: var(--mint); border-radius: 999px; font-size: .64rem; font-weight: 700; letter-spacing: .06em; line-height: 1.5; text-transform: uppercase; }
+.bulk-me { display: flex; align-items: center; gap: 8px; }
 /* In Add person → By name: favourites at this event that are not watched yet. */
 .favourites-banner { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; background: rgba(22,131,92,.08); border: 1px solid rgba(22,131,92,.35); border-radius: 12px; }
 .favourites-banner[hidden] { display: none; }
