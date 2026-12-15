@@ -242,6 +242,18 @@ test('adds yourself from your SwingPoints profile and keeps your card at the top
   await expect(you.locator('.you-label')).toHaveText('You');
   await expect(you.locator('input')).toBeChecked();
   await expect(page.locator('#bulk-list .bulk-item', { hasText: 'Grace Hopper' })).toHaveCount(1);
+  // A long list scrolls, instead of its rows being cut off at the sheet's height.
+  const sizes = await page.evaluate(() => {
+    const list = document.querySelector('#bulk-list');
+    const items = list.querySelector('.bulk-items');
+    const rows = [...items.children];
+    for (let copy = 0; copy < 5; copy += 1) rows.forEach((row) => items.append(row.cloneNode(true)));
+    const result = { items: items.clientHeight, rows: items.scrollHeight, list: list.clientHeight, content: list.scrollHeight };
+    items.replaceChildren(...rows);
+    return result;
+  });
+  expect(sizes.items).toBe(sizes.rows);
+  expect(sizes.content).toBeGreaterThan(sizes.list);
   await page.getByRole('button', { name: 'Add 3 people' }).click();
 
   // A–Z, except that you come first.

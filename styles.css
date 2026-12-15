@@ -393,7 +393,10 @@ html, body { overscroll-behavior-y: contain; }
 .favourites-banner-copy { flex: 1; margin: 0; font-size: .88rem; font-weight: 600; line-height: 1.35; }
 #bulk-dialog { margin-top: max(16px, env(safe-area-inset-top)); }
 #bulk-dialog .dialog-copy { margin: 0; }
-.bulk-list { display: grid; gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+/* A column whose children never shrink: as grid items, .bulk-items (overflow hidden, so with no
+   minimum height) was squeezed into the max height and cut off its rows instead of scrolling. */
+.bulk-list { display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+.bulk-list > * { flex: none; }
 .bulk-items { display: grid; gap: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
 .bulk-item { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid transparent; font-size: 1rem; font-weight: 500; cursor: pointer; }
 .bulk-item + .bulk-item { border-top-color: var(--line); }
