@@ -1,11 +1,16 @@
 // A stand-in for scoring.dance and SwingPoints that also serves the app itself, so the
 // tests run the real app against crafted API responses on one origin. The tests point the
-// app at it by setting window.COMPTRACKER_API_URL and COMPTRACKER_SWINGPOINTS_URL.
+// app at it with the data source settings they save (an API address) or
+// window.COMPTRACKER_API_URL (standing in for RapidAPI's), COMPTRACKER_SITE_URL (for
+// scoring.dance's own address) and COMPTRACKER_SWINGPOINTS_URL.
 //
 //   node tests/mock-server.mjs            → http://localhost:4173 (PORT to change it)
 //
-// Every test gets its own copy of the mock data under /mock/<test id>/ (api/, graphql and
-// state), so tests run in parallel. A test changes what its APIs return with
+// It serves scoring.dance twice over, from the same data: the API (api/) and the web pages
+// (site/, for the app's "Website" source, made from the API's answers; see the section on them).
+//
+// Every test gets its own copy of the mock data under /mock/<test id>/ (api/, site/, graphql
+// and state), so tests run in parallel. A test changes what its APIs return with
 // POST /mock/<test id>/state, which is merged into that test's state.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -65,6 +70,14 @@ const INITIAL_STATE = {
   winterRoundsBroken: false,
   // The SwingPoints account has a dancer profile set: Grace Hopper, who also follows herself.
   swingPointsProfile: false,
+  // The API sits behind RapidAPI's gateway, which only lets requests with this key (and the
+  // API's host) through and reports the plan's rate limit on every answer. '' = no gateway.
+  rapidApiKey: '',
+  // The API plan's request limit is used up: the gateway answers 429.
+  quotaUsedUp: false,
+  // scoring.dance's errors come with the HTTP status RapidAPI documents for them (404, 403,
+  // 410) instead of 200.
+  errorsWithStatus: false,
 };
 const states = new Map();
 
@@ -258,6 +271,9 @@ function marshList(roundId, state) {
       }
       return ok({ heats });
     }
+    // Ada and Grace made the final (the round list gives it its one heat from then on).
+    case String(FINAL):
+      return state.resultsReleased ? ok({ heats: { 1: { heat: 1, leader: [{ bib: 1, name: PEOPLE[1].name }], follower: [{ bib: 2, name: PEOPLE[2].name }] } } }) : notPublic();
     case String(STRICTLY_PRELIM): return ok({ heats: coupleHeats(strictlyCouples(state)) });
     case String(STRICTLY_FINAL): {
       if (state.strictlyFinalBroken) return apiError(500, 'Internal error');
@@ -347,6 +363,390 @@ function scoringDance(method, params, state) {
   }
 }
 
+// ---- scoring.dance's web pages: /site/enUS/…, made from the API's answers above ----
+//
+// HtmlSource (html-source.js) reads these in the app's "Website" mode. Every page is built from
+// what the API answers for the same state, in the markup of the real pages saved under
+// tests/fixtures/scoring-dance/site (less what no one reads), so the app goes through the same
+// parsing as with the real site, and both modes see the same data. Where the API answers with an
+// error, the page is what the site shows instead: a heat list that isn't public is the wall with
+// "not published yet" and HTTP 404 (event 476's), withheld results the "aren't published yet"
+// note with HTTP 200, a server error HTTP 500. The schedule's data is the one address the real
+// site doesn't let other origins read, so here its connection is dropped, which the browser
+// reports the same way: a request that failed.
+
+const SITE_ROUND_LISTS = { [EVENT_ID]: roundsList, [WINTER_ID]: winterRoundsList };
+// The event lists give each event's time zone; these are where the mock events are.
+const SITE_TIME_ZONES = { [EVENT_ID]: 'Europe/Vienna', [WINTER_ID]: 'Europe/Berlin', 12: 'Europe/Berlin' };
+const SITE_STAGES = ['prelim', 'quarter', 'semi', 'final'];
+
+function escapeHtml(text) {
+  return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// JSON in a <script>, with slashes escaped as the site's PHP (json_encode) does.
+function scriptJson(value) {
+  return JSON.stringify(value).replace(/\//g, '\\/');
+}
+
+// A Unix time as the event lists give it: the local time in the event's time zone,
+// "2026-11-24 09:00:00".
+function siteLocalTime(unix, timeZone) {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const parts = Object.fromEntries(format.formatToParts(new Date(unix * 1000)).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+// "Novice Jack&Jill final" → { competition: 'Novice Jack&Jill', stage: 'final' }
+function siteRoundParts(name) {
+  const match = String(name).trim().match(/^(.*\S)\s+(\S+)$/);
+  return match ? { competition: match[1], stage: match[2] } : { competition: String(name).trim(), stage: '' };
+}
+
+// The rounds grouped by competition, as the wall shows them: each competition's rounds in running
+// order (the API lists the Novice Jack&Jill's final first), competitions in the API's order.
+function siteCompetitions(rounds) {
+  const competitions = new Map();
+  rounds.forEach((round) => {
+    const { competition } = siteRoundParts(round.name);
+    if (!competitions.has(competition)) competitions.set(competition, []);
+    competitions.get(competition).push(round);
+  });
+  const stage = (round) => SITE_STAGES.indexOf(siteRoundParts(round.name).stage);
+  return [...competitions].map(([name, items]) => [name, [...items].sort((a, b) => stage(a) - stage(b))]);
+}
+
+function sitePage(title, main, scripts = '') {
+  return `<!doctype html>
+<html lang="en-US" DIR="LTR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>${escapeHtml(title)}</title>
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-md navbar-dark bg-primary sticky-md-first">
+      <a class="navbar-brand" href="/enUS/">scoring.dance</a>
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="/enUS/"><i class="fa-solid fa-home-alt"></i>Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="/enUS/recent"><i class="fal fa-trophy"></i> Results</a></li>
+      </ul>
+    </nav>
+    <main id="main" role="main" class="pb-4">${main}</main>
+${scripts}  </body>
+</html>`;
+}
+
+// scoring.dance's "404 not found", for an event or page that doesn't exist.
+function siteNotFound() {
+  return [404, sitePage('404 not found', `
+      <div class="container mb-4">
+        <h1>404 not found</h1>
+        <p>Sorry, an error has occured, Requested page not found!</p>
+        <a class="btn btn-primary btn-lg" href="/"><i class="far fa-home"></i> back to main page</a>
+      </div>`)];
+}
+
+function siteServerError() {
+  return [500, sitePage('Error', '<div class="container mb-4"><p>This page could not be displayed.</p></div>')];
+}
+
+// The start page (current and upcoming events) and /recent (past ones) hand their events to
+// processEvents() in a script, as the site's database rows (keyed by column number and name).
+function siteEventList(recent) {
+  const now = Date.now() / 1000;
+  const events = eventsList().filter((event) => (event.end.unix < now) === recent).map((event) => {
+    const timeZone = SITE_TIME_ZONES[event.id] || 'Europe/Berlin';
+    const row = { id: String(event.id), name: event.name, dt_event_from: siteLocalTime(event.start.unix, timeZone), dt_event_to: siteLocalTime(event.end.unix, timeZone), timezone: timeZone, country: event.country, event_status: 'scheduled' };
+    return Object.fromEntries(Object.entries(row).flatMap(([key, value], index) => [[String(index), value], [key, value]]));
+  });
+  const script = `
+<script>
+  const app = {
+    methods: {
+      processEvents(rawEvents) {
+        const lang = "enUS";
+        return rawEvents.map(event => ({ ...event, url: \`/\${lang}/events/\${event.id}/\` }));
+      }
+    },
+    mounted() {
+      // Load events from PHP
+      this.events = this.processEvents(${scriptJson(events)});
+    }
+  };
+</script>
+`;
+  return [200, sitePage(recent ? 'Recent results' : 'scoring.dance', '<div class="container"><div id="app"></div></div>', script)];
+}
+
+// The wall's round list (#wallnav): a "show results" button once any results are out, the
+// schedule, then a group of buttons per competition. On the competitor card page (`query`) the
+// buttons keep the search.
+function siteWallNav(eventId, rounds, { query = '', active = null } = {}) {
+  const search = query ? `?q=${encodeURIComponent(query)}` : '';
+  const results = rounds.some((round) => round.results_published)
+    ? `<a class="btn btn-success" href="/enUS/events/${eventId}/results/"><i class="far fa-list-ol"></i> show results</a>`
+    : '';
+  const groups = siteCompetitions(rounds).map(([, items]) => `<div class="btn-group-vertical d-block mb-1">${items.map((round) => {
+    const current = String(round.id) === String(active) ? ' active" aria-current="page' : '';
+    return `<a href="/enUS/events/${eventId}/wall/${round.id}.html${search}" class="btn btn-outline-secondary${current}">${escapeHtml(round.name)}</a>`;
+  }).join('')}</div>`).join('');
+  return `<section id="wallnav" class="border border-info bg-white bg-dark-black rounded my-2 p-2">
+                <div class="btn-group-vertical d-block mb-1">
+            ${results}</div><div class="btn-group-vertical d-block mb-1 mt-3"><a class="btn btn-outline-secondary" href="/enUS/events/${eventId}/wall/schedule"><i class="fa-regular fa-clock"></i> Competition Schedule</a></div>${groups}
+            </section>`;
+}
+
+// A wall page: the search, the round list, then `content` (#anzeige) and what comes below it.
+function siteWall(event, rounds, { query = '', active = null, content, below = '' }) {
+  const title = event.name.trim();
+  const action = active ? `/enUS/events/${event.id}/wall/${active}.html` : `/enUS/events/${event.id}/wall`;
+  const heading = active ? `<a href="/enUS/events/${event.id}/wall" class="text-reset">${escapeHtml(title)}</a>` : escapeHtml(title);
+  return sitePage(`${title} Competition Announcements`, `<div class="container bg-light">
+    <div class="card">
+        <div class="card-body">
+            <h1 class="h4">${heading} - marshalling lists</h1>
+            <form method="GET" action="${action}">
+            <div class="input-group mb-3">
+                <input type="text" class="form-control" name="q" placeholder="Search by Bib, Name or WSDC-ID" value="${escapeHtml(query)}">
+                <div class="input-group-append">
+                    <button class="btn btn-outline-secondary" type="submit"><i class="far fa-search"></i><span class="d-none d-sm-inline"> search</span></button>
+                </div>
+            </div>
+            </form>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-12 col-md-3 order-2 order-md-1">
+            ${siteWallNav(event.id, rounds, { query, active })}
+        </div>
+        <div class="col-12 col-md-9 order-1 order-md-2" id="anzeige">
+            ${content}
+        </div>
+    </div>
+    ${below}</div>`);
+}
+
+const SITE_CHOOSE = `<div class="py-4">
+                <span class="mr-2 d-md-none"><i class="fas fa-hand-point-up fa-2x"></i></span>
+                <p> please choose your competition</p>
+            </div>`;
+
+// The competitor card (wall?q=<bib>): the name, then per competition its name, "Role: …", the
+// partner if the entry names one, and a column per round of the competition: green with the
+// dancer's heats ("heat2") for a round they are in, red for one they are out of. The API's info
+// only lists the former, so the others come from the round list.
+function siteCompetitorCard(eventId, bib, info, rounds) {
+  const competitions = info.competitions.map((competition) => {
+    const own = new Map(competition.rounds.map((round) => [String(round.id), round]));
+    const listed = (siteCompetitions(rounds).find(([name]) => name === competition.name)?.[1] || [])
+      .map((round) => ({ id: String(round.id), type: siteRoundParts(round.name).stage }));
+    const unlisted = competition.rounds.filter((round) => !listed.some((item) => item.id === String(round.id))).map((round) => ({ id: String(round.id), type: round.type }));
+    const columns = [...listed, ...unlisted].map(({ id, type }) => {
+      const round = own.get(id);
+      const link = `<a href="/enUS/events/${eventId}/wall/${id}.html?bib=${encodeURIComponent(bib)}" class="text-reset">${escapeHtml(type)}</a>`;
+      if (!round?.is_in) return `<div class="col-12 col-lg"><span class="text-danger"><i class="far fa-times"></i> ${link}</span><br/></div>`;
+      const heats = (round.heats || []).map((heat) => `<span class="badge badge-secondary mr-1">heat${heat}</span>`).join('');
+      return `<div class="col-12 col-lg"><b class="text-success"><i class="far fa-check"></i> ${link}</b><br/>${heats}</div>`;
+    }).join('');
+    const role = { L: 'Leader', F: 'Follower' }[competition.role] || '';
+    const partner = competition.partner_name ? `Partner: ${escapeHtml(competition.partner_name)}<br/>` : '';
+    return `<div class="mt-4" style="border-bottom:1px solid #000;"><b>${escapeHtml(competition.name)}</b></div>Role: ${role}<br/>${partner}<div class="row border" style="background: #ddd;">${columns}</div>`;
+  }).join('');
+  return `<section class="container"><div class="card"><div class="card-header"><b>Competitor informations for bib #${escapeHtml(bib)}</b></div><div class="card-body"><table class="table table-striped text-dark"><tr><th>Name:</th><td>${escapeHtml(info.name)}</td></tr></table>${competitions}</div></div></section>`;
+}
+
+// One heat's table: a row per leader and follower side by side (couples are a row each, the
+// follower without a bib), numbered; where one role has fewer dancers, its cells are empty.
+function siteHeatTable(heat) {
+  const leaders = heat.leader || [];
+  const followers = heat.follower || [];
+  const cells = (person) => {
+    if (!person) return '<td class="wall-bib"></td><td></td>';
+    const bib = person.bib === null || person.bib === undefined || person.bib === '' ? '' : `#${escapeHtml(person.bib)}`;
+    const name = person.scratched ? `<del>${escapeHtml(person.name)}</del>` : escapeHtml(person.name);
+    const hoh = person.hoh ? ` <small class="text-muted">${escapeHtml(person.hoh)}</small>` : '';
+    return `<td class="wall-bib">${bib}</td><td>${name}${hoh}</td>`;
+  };
+  const rows = Array.from({ length: Math.max(leaders.length, followers.length) }, (_, index) => `<tr>${cells(leaders[index])}<td class="wall-num"><span class="badge badge-secondary">${index + 1}</span></td>${cells(followers[index])}</tr>`).join('');
+  return `<div class="table-responsive"><table class="table table-sm wall-list mb-0"><thead class="text-dark"><tr><th class="wall-bib">Bib</th><th>Leader</th><th class="wall-num">#</th><th class="wall-bib">Bib</th><th>Follower</th></tr></thead><tbody class="text-dark">${rows}</tbody></table></div>`;
+}
+
+// A round's heat lists (wall/<round>.html): the round's name, a link to its results once they
+// are out, and a card per heat, headed "Heat 1 of 3" unless the round has only one.
+function siteHeatList(event, rounds, round, body) {
+  const back = '<div class="d-md-none text-right my-2"><a href="#wallnav" class="small">All competitions <i class="far fa-arrow-down"></i></a></div>';
+  if (body.err?.id === 87) {
+    const note = `${back}\n<div class="alert alert-warning my-3">This marshalling list is not published yet. <a href="/enUS/events/${event.id}/wall" class="alert-link">Back to the overview</a></div>`;
+    return [404, siteWall(event, rounds, { active: round.id, content: note })];
+  }
+  if (body.err?.id) return siteServerError();
+  const heats = Object.values(body.result.heats || {}).sort((a, b) => a.heat - b.heat);
+  const results = round.results_published ? `<a class="btn btn-sm btn-outline-success my-1" href="/enUS/events/${event.id}/results/${round.id}.html"><i class="far fa-list-ol"></i> Results of this round</a>` : '';
+  const cards = heats.map((heat) => {
+    const header = heats.length > 1 ? `<div class="card-header"><h3 class="h6 mb-0">Heat ${heat.heat} <small class="text-muted fw-normal">of ${heats.length}</small></h3></div>` : '';
+    return `<div class="card mb-4">${header}<div class="card-body p-2 p-sm-3">${siteHeatTable(heat)}</div></div>`;
+  }).join('');
+  const content = `${back}\n<div class="d-flex flex-wrap align-items-center justify-content-between mt-2 mb-3"><h2 class="h5 mb-0">${escapeHtml(round.name)}</h2>${results}</div>${cards}`;
+  return [200, siteWall(event, rounds, { active: round.id, content })];
+}
+
+// The results pages' round list: links to the results of each round that has them.
+function siteResultsNav(eventId, rounds) {
+  const groups = siteCompetitions(rounds.filter((round) => round.results_published)).map(([, items]) => `<div class="btn-group-vertical d-block mb-1">${items
+    .map((round) => `<a href="/enUS/events/${eventId}/results/${round.id}.html" class="btn btn-outline-secondary ">${escapeHtml(round.name)}</a>`).join('')}</div>`).join('');
+  return `<section class="border border-info bg-white bg-dark-black rounded my-2 p-2">${groups}</section>`;
+}
+
+function siteResultsFrame(event, rounds, content, scripts = '') {
+  const title = event.name.trim();
+  return sitePage(`${title} results`, `<div class="container bg-light">
+    <div class="card"><div class="card-body"><h1 class="h4 text-left">${escapeHtml(title)} results</h1></div></div>
+<div class="row">
+        <div class="col-12 col-md-3 d-print-none">
+            ${siteResultsNav(event.id, rounds)}
+        </div>
+        <div class="col-12 col-md-9 col-print-md-12">
+            <div id="anzeige" class="py-4 scroll-x">
+                ${content}
+            </div>
+        </div>
+    </div>
+</div>`, scripts);
+}
+
+// The results index (results/) exists once some results are out.
+function siteResultsIndex(event, rounds) {
+  if (!rounds.some((round) => round.results_published)) return siteNotFound();
+  return [200, siteResultsFrame(event, rounds, '<p class="text-left"> please choose your competition</p>')];
+}
+
+const SITE_BIB_HEADER = `<th class="d-none d-md-table-cell text-center">
+        <picture style="height: 1rem;">
+            <source type="image/svg+xml" srcset="https://scoring.dance/skins/grey/images/icon/bibnumber_ffffff.svg?v=2" style="height: 1rem;">
+            <img src="https://scoring.dance/skins/grey/images/icon/bibnumber_ffffff.png" ALT="Bib Number" style="height: 1rem;" />
+        </picture></th>`;
+const SITE_PLACEMENT_HEADER = `<th class="text-right"><picture style="height: 1rem;">
+        <source type="image/svg+xml" srcset="https://scoring.dance/skins/grey/images/icon/placement_ffffff.svg" style="height: 1rem;">
+        <img src="https://scoring.dance/skins/grey/images/icon/placement_ffffff.png" ALT="Placement" style="height: 1rem;" />
+    </picture></th>`;
+const SITE_MARKS = { YES: '<span style="color: #080;">Yes</span>', NO: '<span style="color: #800;">No</span>' };
+
+function siteOrdinal(number) {
+  const tens = number % 100;
+  return `${number}${tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[number % 10] || 'th'}`;
+}
+
+// One list of a round's results. Columns: bib, name, partner, a column per judge (initials,
+// with the full name as its title and the chief judge's marked), then Σ (the callback points)
+// or, in a final, the placement ("1st"; "0th" where no judge placed anyone, as event 450's).
+function siteResultTable(list, isFinal) {
+  const judges = list.judges || [];
+  const judgeHeaders = judges.map((judge) => `<th class="text-center" TITLE="${escapeHtml(judge.name.long)}${judge.cj ? ' (Chiefjudge)' : ''}" data-tooltipenabled="true">${judge.cj ? '<i class="far fa-crown" style="opacity:0.75;"></i>' : ''}${escapeHtml(judge.name.short)}</th>`).join('');
+  const totalHeader = isFinal ? SITE_PLACEMENT_HEADER : '<th class="text-right">&#931;</th><th></th>';
+  const rows = list.rows.map((row, index) => {
+    const marks = judges.map((judge, judgeIndex) => {
+      const title = ` TITLE="${escapeHtml(judge.name.long)}${judge.cj ? ' (Chiefjudge)' : ''}" data-tooltipenabled="true"`;
+      if (isFinal) return `<td class="text-center"${title}>${escapeHtml(row.places?.[judgeIndex] ?? '')}</td>`;
+      const raw = row.raws?.[judgeIndex];
+      if (raw !== null && raw !== undefined) return `<td class="text-center"${title}><span style="font-size: 0.8rem;"><i class="fa-regular fa-gavel"></i>${raw}</span></td>`;
+      const mark = row.prelimscores?.[judgeIndex];
+      return `<td class="text-center"${title}>${mark ? SITE_MARKS[mark] || String(mark).replace(/^A(\d+)$/, 'Alt$1') : ''}</td>`;
+    }).join('');
+    const total = isFinal ? `<td class="text-right"><b>${siteOrdinal(row.total)}</b></td>` : `<td class="text-right pr-0"><b>${row.total}</b></td><td class="pl-0"></td>`;
+    const state = isFinal ? '' : row.state || '';
+    const kind = /^cb$/i.test(state) ? 'callback' : /^alt/i.test(state) ? 'alternate' : '';
+    return `<tr class="${row.scratched ? 'is_scratched' : ''} ${kind} " data-state="${escapeHtml(state)}" data-rownum="${index + 1}"><td class="text-center d-none d-md-table-cell">${escapeHtml(row.dancer.bib)}</td><td class="">${escapeHtml(row.dancer.fullname)}</td><td class="">${escapeHtml(row.partner?.fullname || '')}</td>${marks}${total}<td class="text-center"></td></tr>`;
+  }).join('');
+  return `<table class="table w-100 mb-4 border-no-print"><thead class="thead-dark"><tr>${SITE_BIB_HEADER}<th></th><th></th>${judgeHeaders}${totalHeader}<th class="text-center;"><i class="fal fa-info"></i></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// A round's results (results/<round>.html). A final's table names each partner without a bib;
+// the structured data for search engines (JSON-LD) has both partners' bibs, where they have one.
+function siteResults(event, rounds, round, body) {
+  if (body.err?.id === 42 || body.err?.id === 88) {
+    return [200, sitePage(`${event.name.trim()} results`, `<div class="container bg-light"><div class="row"><div class="col-12 py-4">
+            <p class="text-center">Sorry, the results aren't published yet. Please wait until the awards are finished.</p>
+        </div></div></div>`)];
+  }
+  if (body.err?.id) return siteServerError();
+  const result = body.result;
+  const tables = result.lists.map((list) => siteResultTable(list, result.is_final)).join('');
+  const placings = result.is_final ? [{
+    '@context': 'http://schema.org',
+    '@type': 'Event',
+    name: event.name.trim(),
+    eventType: 'DanceCompetition',
+    category: round.name,
+    result: result.lists.flatMap((list) => list.rows).map((row) => ({
+      dancer: { leader: { bib: row.dancer.bib, fullname: row.dancer.fullname }, follower: { bib: row.partner?.bib ?? null, fullname: row.partner?.fullname || '' } },
+      placement: row.total,
+    })),
+  }] : [];
+  const breadcrumbs = { '@context': 'http://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, item: { '@id': 'https://scoring.dance/enUS/', name: 'Home' } }] };
+  const scripts = [...placings, breadcrumbs].map((data) => `<script type="application/ld+json">${scriptJson(data)}</script>`).join('');
+  return [200, siteResultsFrame(event, rounds, `<h2 class="h5 text-left">${escapeHtml(round.name)}</h2>${tables}`, `${scripts}\n`)];
+}
+
+// Answers /site/<path>: [status, html], or null to drop the connection.
+function sitePageFor(path, params, state) {
+  if (path === 'enUS/' || path === 'enUS') return siteEventList(false);
+  if (path === 'enUS/recent') return siteEventList(true);
+  const match = path.match(/^enUS\/events\/(\d+)\/(wall|results)(?:\/(.*))?$/);
+  const event = match && eventsList().find((item) => String(item.id) === match[1]);
+  if (!event || !SITE_ROUND_LISTS[event.id]) return siteNotFound();
+  const [, , section, rest = ''] = match;
+  const rounds = SITE_ROUND_LISTS[event.id](state);
+  const roundOf = (file) => rounds.find((round) => `${round.id}.html` === file);
+  const apiParams = (extra) => new URLSearchParams({ event: String(event.id), ...extra });
+  if (section === 'wall') {
+    if (rest === 'schedule' && params.get('act') === 'getdatajson') return null;
+    if (!rest && params.has('q')) {
+      const bib = params.get('q').trim();
+      const info = scoringDance('participant.info', apiParams({ bib }), state);
+      if (info.err?.id && info.err.id !== 95) return siteServerError();
+      const content = info.err?.id ? '' : siteCompetitorCard(event.id, bib, info.result, rounds);
+      return [200, siteWall(event, rounds, { query: bib, content: SITE_CHOOSE, below: content })];
+    }
+    if (!rest) {
+      if (scoringDance('rounds.list', apiParams({}), state).err?.id) return siteServerError();
+      return [200, siteWall(event, rounds, { content: SITE_CHOOSE })];
+    }
+    const round = roundOf(rest);
+    if (!round) return siteHeatList(event, rounds, { id: rest.replace(/\.html$/, ''), name: '' }, notPublic());
+    return siteHeatList(event, rounds, round, scoringDance('round.marshlist', apiParams({ round: String(round.id) }), state));
+  }
+  if (!rest) return siteResultsIndex(event, rounds);
+  const round = roundOf(rest);
+  if (!round) return siteServerError();
+  return siteResults(event, rounds, round, scoringDance('round.result', apiParams({ round: String(round.id) }), state));
+}
+
+// ---- RapidAPI's gateway in front of the API (see rapidApiKey, quotaUsedUp, errorsWithStatus) ----
+
+const RAPIDAPI_HOST = 'scoring-dance.p.rapidapi.com';
+const RATE_LIMIT = 500;
+const ERROR_STATUSES = { 95: 404, 42: 403, 87: 410 };
+
+// The gateway answers for itself with { message } and no `err`, as the real one does.
+function gateway(headers, state) {
+  if (state.quotaUsedUp) return [429, { message: 'You have exceeded the MONTHLY quota for Requests on your current plan, BASIC.' }];
+  if (!state.rapidApiKey) return null;
+  if (!headers['x-rapidapi-key']) return [401, { message: 'Invalid API key. Go to https://docs.rapidapi.com/docs/keys for more info.' }];
+  if (headers['x-rapidapi-key'] !== state.rapidApiKey || headers['x-rapidapi-host'] !== RAPIDAPI_HOST) return [403, { message: 'You are not subscribed to this API.' }];
+  return null;
+}
+
+function apiResponse(method, params, headers, state) {
+  const refused = gateway(headers, state);
+  if (refused) return [...refused, {}];
+  const body = scoringDance(method, params, state);
+  const status = state.errorsWithStatus ? ERROR_STATUSES[body.err?.id] || 200 : 200;
+  if (!state.rapidApiKey) return [status, body, {}];
+  state.requestsMade = (state.requestsMade || 0) + 1;
+  return [status, body, { 'X-RateLimit-Requests-Limit': String(RATE_LIMIT), 'X-RateLimit-Requests-Remaining': String(RATE_LIMIT - state.requestsMade) }];
+}
+
 // ---- SwingPoints: one GraphQL endpoint ----
 
 const TOKEN = 'mock-access-token';
@@ -387,8 +787,8 @@ function swingPoints({ query, variables }, authorization, state) {
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
-function send(response, status, body, type = 'application/json') {
-  response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+function send(response, status, body, type = 'application/json', headers = {}) {
+  response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...headers });
   response.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
@@ -406,7 +806,16 @@ const server = createServer(async (request, response) => {
     if (mock) {
       const [, id, rest] = mock;
       const api = rest.match(/^api\/([\w.]+)\.json$/);
-      if (api) return send(response, 200, scoringDance(api[1], url.searchParams, stateOf(id)));
+      if (api) {
+        const [status, body, headers] = apiResponse(api[1], url.searchParams, request.headers, stateOf(id));
+        return send(response, status, body, 'application/json', headers);
+      }
+      const site = rest.match(/^site\/(.*)$/);
+      if (site) {
+        const page = sitePageFor(site[1], url.searchParams, stateOf(id));
+        if (!page) return request.socket.destroy();
+        return send(response, page[0], page[1], 'text/html; charset=utf-8');
+      }
       if (rest === 'graphql' && request.method === 'POST') {
         return send(response, 200, swingPoints(await readBody(request), request.headers.authorization, stateOf(id)));
       }

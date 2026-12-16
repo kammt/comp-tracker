@@ -1,0 +1,429 @@
+{
+ "result": {
+  "event": {
+   "id": "474",
+   "name": "Berlin Swing Revolution 2026"
+  },
+  "is_classicjnj": false,
+  "is_jnj": true,
+  "is_strictly": false,
+  "is_team": false,
+  "is_final": true,
+  "round": {
+   "type": "final"
+  },
+  "comp_type": 1,
+  "name": "Novice Jack&Jill final",
+  "lists": [
+   {
+    "judges": [
+     {
+      "name": {
+       "long": "Clara Deiters",
+       "short": "CD"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "James Bartlett",
+       "short": "JB"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Ngoc Anh Walter",
+       "short": "NAW"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Pavel Katunin",
+       "short": "PK"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Stefanie Tschom",
+       "short": "ST"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "John Kirkconnell",
+       "short": "JK"
+      },
+      "cj": true,
+      "ignored": false
+     }
+    ],
+    "rows": [
+     {
+      "dancer": {
+       "bib": "61",
+       "fullname": "Janine Schlaak",
+       "wsdc": {
+        "id": "23943"
+       }
+      },
+      "partner": {
+       "bib": "108",
+       "fullname": "Léonie Sygo",
+       "wsdc": {
+        "id": "28650"
+       }
+      },
+      "places": [
+       "6",
+       "2",
+       "6",
+       "2",
+       "1",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 1,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "17",
+       "fullname": "Michaela Diasova",
+       "wsdc": {
+        "id": "19396"
+       }
+      },
+      "partner": {
+       "bib": "58",
+       "fullname": "Redouane Elghazi",
+       "wsdc": {
+        "id": "24792"
+       }
+      },
+      "places": [
+       "3",
+       "3",
+       "1",
+       "7",
+       "3",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 2,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "121",
+       "fullname": "Marie Klein",
+       "wsdc": {
+        "id": "24748"
+       }
+      },
+      "partner": {
+       "bib": "153",
+       "fullname": "Franziska Schumann"
+      },
+      "places": [
+       "2",
+       "4",
+       "2",
+       "3",
+       "6",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 3,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "150",
+       "fullname": "Patrick Scheungrab",
+       "wsdc": {
+        "id": "27305"
+       }
+      },
+      "partner": {
+       "bib": "15",
+       "fullname": "Lucas Melmer-Wolf",
+       "wsdc": {
+        "id": "24826"
+       }
+      },
+      "places": [
+       "8",
+       "1",
+       "5",
+       "4",
+       "4",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 4,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "84",
+       "fullname": "Katharina Schmidt",
+       "wsdc": {
+        "id": "18602"
+       }
+      },
+      "partner": {
+       "bib": "139",
+       "fullname": "Damaris Holmes",
+       "wsdc": {
+        "id": "24688"
+       }
+      },
+      "places": [
+       "5",
+       "7",
+       "8",
+       "5",
+       "5",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 5,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "148",
+       "fullname": "Pavan Powani",
+       "wsdc": {
+        "id": "25296"
+       }
+      },
+      "partner": {
+       "bib": "14",
+       "fullname": "Meryem Karalioglu",
+       "wsdc": {
+        "id": "26693"
+       }
+      },
+      "places": [
+       "9",
+       "6",
+       "7",
+       "1",
+       "2",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 6,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "11",
+       "fullname": "Nicolas Woelke",
+       "wsdc": {
+        "id": "28814"
+       }
+      },
+      "partner": {
+       "bib": "54",
+       "fullname": "Mel Krauthann",
+       "wsdc": {
+        "id": "22659"
+       }
+      },
+      "places": [
+       "7",
+       "5",
+       "3",
+       "6",
+       "7",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 7,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "50",
+       "fullname": "Caroline Gilberg",
+       "wsdc": {
+        "id": "23634"
+       }
+      },
+      "partner": {
+       "bib": "90",
+       "fullname": "Tatjana Berstecher",
+       "wsdc": {
+        "id": "27000"
+       }
+      },
+      "places": [
+       "1",
+       "8",
+       "4",
+       "8",
+       "9",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 8,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "48",
+       "fullname": "Bartłomiej Gawart",
+       "wsdc": {
+        "id": "24238"
+       }
+      },
+      "partner": {
+       "bib": "73",
+       "fullname": "Marei Roos",
+       "wsdc": {
+        "id": "21125"
+       }
+      },
+      "places": [
+       "10",
+       "9",
+       "9",
+       "10",
+       "8",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 9,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "75",
+       "fullname": "Michael Neugebauer",
+       "wsdc": {
+        "id": "23636"
+       }
+      },
+      "partner": {
+       "bib": "112",
+       "fullname": "Katharina Uhl",
+       "wsdc": {
+        "id": "24431"
+       }
+      },
+      "places": [
+       "4",
+       "10",
+       "10",
+       "9",
+       "10",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 10,
+      "scratched": false
+     }
+    ]
+   }
+  ],
+  "timestamp": {
+   "string": "2026-12-12 23:29:38"
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.0018718242645263672,
+ "timestamp": {
+  "unix": 1797435792.693333,
+  "iso8601": "2026-12-16T15:43:12+00:00"
+ },
+ "request": {
+  "round": "7573",
+  "_namespace": "round",
+  "_method": "result",
+  "_format": "json"
+ }
+}

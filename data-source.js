@@ -1,0 +1,172 @@
+// Where CompTracker reads scoring.dance's data from. Two sources implement one interface:
+//
+// - HtmlSource (html-source.js) reads the public web pages, as anyone's browser does. The default.
+// - ApiSource (below) calls the scoring.dance JSON API: the paid one on RapidAPI with the user's
+//   key, or any other address that serves the same API (Settings → Advanced).
+//
+// Every method resolves to the shape the scoring.dance API documents for the call it names
+// (https://rapidapi.com/goo1/api/scoring-dance), i.e. the API response's `result`. The app's
+// own logic is written against those shapes, so it doesn't care which source it talks to.
+// A source fills in what it can and says what it can't in `capabilities`: HtmlSource can't
+// search by name (the site's search takes bibs only), and has no round start times, as the
+// schedule's data is the one address on scoring.dance that other sites can't read.
+//
+// Failures are Errors with a `kind` the app can act on (and a message it can show):
+//   'notFound'      no such event, round or bib (API error 95 / HTTP 404)
+//   'notPublished'  results are listed but the event still withholds them (API error 42 / 403)
+//   'notListed'     the round's heat lists are not public (yet) (API error 87 / 410)
+//   'auth'          the API key is missing or not accepted
+//   'quota'         the API plan's request limit is used up
+//   'unsupported'   this source can't do this at all (see `capabilities`)
+//   'network'       anything else: offline, timeout, server error, unreadable response
+class DataSource {
+  // What this source can do. The app adapts its UI and logic to the flags that are false.
+  get capabilities() {
+    return {
+      search: true, // participant.search: find people by name, even before start lists are out
+      partnerBibs: true, // round.result rows give the partner's bib, not just their name
+      startTimes: true, // rounds.list gives every round's start, even ones the site hides
+    };
+  }
+
+  // events.list: public events, newest first. [{ id, name, country, start: { unix }, end: { unix } }]
+  async events() { throw this.unimplemented('events'); }
+
+  // rounds.list: every round of the event.
+  // [{ id, name, heats, results_published, status, start: { unix, iso8601, hidden } | null }]
+  async rounds(eventId) { throw this.unimplemented('rounds'); }
+
+  // participant.info by bib: { name, competitions: [{ name, role: 'L'|'F', partner_name,
+  //   rounds: [{ id, type, is_in, is_canceled, heats: [number] }] }] }
+  async participant(eventId, bib) { throw this.unimplemented('participant'); }
+
+  // round.result: { is_final, lists: [{ judges: [{ name: { short, long }, cj }], rows: [{
+  //   dancer: { bib, fullname }, partner: { bib, fullname } | null, state, total,
+  //   places, prelimscores, raws }] }] }
+  async roundResult(eventId, roundId) { throw this.unimplemented('roundResult'); }
+
+  // round.marshlist: { heats: { [n]: { heat, leader: [person], follower: [person] } } }
+  // where person = { bib, name, scratched, hoh }
+  async heatList(eventId, roundId) { throw this.unimplemented('heatList'); }
+
+  // participant.search: { results: [{ bib, name }], count }. `q` '%' matches everyone.
+  async search(eventId, q, limit) { throw this.unimplemented('search'); }
+
+  unimplemented(method) {
+    return dataSourceError('unsupported', `This data source can't do ${method}.`);
+  }
+}
+
+function dataSourceError(kind, message, extra = {}) {
+  return Object.assign(new Error(message), { kind }, extra);
+}
+
+// ---- ApiSource: the scoring.dance JSON API ----
+
+const RAPIDAPI_HOST = 'scoring-dance.p.rapidapi.com';
+// Long enough for a slow phone connection at a crowded venue, short enough that a request the
+// network swallowed doesn't leave the app "Refreshing…" for good.
+const API_TIMEOUT_MS = 15000;
+
+// scoring.dance's own errors, as `err.id`. They can come with HTTP 200; RapidAPI documents them
+// with an HTTP status as well (see API_ERROR_STATUSES).
+const API_ERROR_KINDS = { 95: 'notFound', 42: 'notPublished', 87: 'notListed' };
+const API_ERROR_STATUSES = { 404: 'notFound', 403: 'notPublished', 410: 'notListed' };
+
+// Calls /<method>.json under `baseUrl` with the documented query parameters. Without a
+// `baseUrl` it is the paid API on RapidAPI (or, in the tests, window.COMPTRACKER_API_URL standing
+// in for it), which answers nothing without a key. Any other address that serves the same API
+// is used as is.
+class ApiSource extends DataSource {
+  constructor({ baseUrl, key } = {}) {
+    super();
+    this.custom = Boolean(baseUrl);
+    const url = baseUrl || window.COMPTRACKER_API_URL || `https://${RAPIDAPI_HOST}/`;
+    this.baseUrl = url.endsWith('/') ? url : `${url}/`;
+    this.key = String(key || '').trim();
+    // The plan's request allowance as of the last answer, for Settings to show; null until an
+    // answer said so.
+    this.rateLimit = null;
+  }
+
+  events() {
+    return this.get('events.list', { limit: 1000 });
+  }
+
+  rounds(eventId) {
+    return this.get('rounds.list', { event: eventId });
+  }
+
+  participant(eventId, bib) {
+    return this.get('participant.info', { event: eventId, bib });
+  }
+
+  // Round IDs are unique across scoring.dance, so the API doesn't need the event.
+  roundResult(eventId, roundId) {
+    return this.get('round.result', { round: roundId });
+  }
+
+  heatList(eventId, roundId) {
+    return this.get('round.marshlist', { round: roundId });
+  }
+
+  search(eventId, q, limit) {
+    return this.get('participant.search', { event: eventId, q, limit });
+  }
+
+  async get(method, params) {
+    // RapidAPI turns every request without a key away, so don't spend one finding that out.
+    if (!this.custom && !this.key) throw dataSourceError('auth', 'Add your API key in Settings.');
+    // Only RapidAPI wants these. Any extra header makes the browser ask a custom endpoint first
+    // (a CORS preflight), which not every server that offers the API answers.
+    const headers = this.key ? { 'X-RapidAPI-Key': this.key, 'X-RapidAPI-Host': RAPIDAPI_HOST } : {};
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    let response;
+    let body;
+    try {
+      response = await fetch(`${this.baseUrl}${method}.json?${new URLSearchParams(params)}`, { cache: 'no-store', headers, signal: controller.signal });
+      this.noteRateLimit(response.headers);
+      // An error page from a proxy or gateway is no JSON; its status still says what happened.
+      // A timeout while the body arrives is still a timeout, though.
+      body = await response.json().catch((error) => {
+        if (controller.signal.aborted) throw error;
+        return undefined;
+      });
+    } catch (error) {
+      throw dataSourceError('network', controller.signal.aborted ? 'scoring.dance took too long to answer.' : 'Could not reach scoring.dance. Check your connection.');
+    } finally {
+      clearTimeout(timer);
+    }
+    const { status } = response;
+    const err = body?.err;
+    if (err?.id) {
+      const kind = API_ERROR_KINDS[err.id] || (!response.ok && API_ERROR_STATUSES[status]) || 'network';
+      throw dataSourceError(kind, err.msg || `scoring.dance returned error ${err.id}.`, { code: err.id, status });
+    }
+    if (!response.ok) {
+      // The RapidAPI gateway answers for itself with { message } and no `err`: a key it doesn't
+      // know or that isn't subscribed gets 401 or 403 ("You are not subscribed to this API."),
+      // a plan that is used up 429.
+      const detail = typeof body?.message === 'string' ? body.message : '';
+      if (status === 401 || status === 403) throw dataSourceError('auth', 'scoring.dance API key not accepted. Check it in Settings.', { status, detail });
+      if (status === 429) throw dataSourceError('quota', 'Your scoring.dance API plan\'s request limit is used up.', { status, detail });
+      if (status === 404) throw dataSourceError('network', 'No scoring.dance API found at this address.', { status, detail });
+      throw dataSourceError('network', `scoring.dance returned error code ${status}.`, { status, detail });
+    }
+    if (!body || typeof body !== 'object') throw dataSourceError('network', 'scoring.dance sent an answer that could not be read.', { status });
+    return body.result;
+  }
+
+  // RapidAPI reports the plan's allowance on every answer (as far as CORS lets the page read
+  // it); the names differ between its gateways, so both spellings are read.
+  noteRateLimit(headers) {
+    const read = (...names) => {
+      const value = names.map((name) => headers.get(name)).find((item) => item !== null && item !== '');
+      return value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
+    };
+    const remaining = read('x-ratelimit-requests-remaining', 'x-ratelimit-remaining');
+    const limit = read('x-ratelimit-requests-limit', 'x-ratelimit-limit');
+    if (remaining !== null || limit !== null) this.rateLimit = { remaining, limit };
+  }
+}

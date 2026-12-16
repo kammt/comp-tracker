@@ -34,6 +34,7 @@
         <button class="tab" type="button" role="tab" aria-selected="true" data-view-tab="dashboard"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>Watch list</span></button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-view-tab="rounds"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span id="rounds-tab-label">All rounds</span></button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-view-tab="favourites"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/></svg><span>Favourites</span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-view-tab="settings"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg><span>Settings</span></button>
       </nav>
       <section id="setup-view" class="view" aria-labelledby="setup-title" hidden>
         <button id="setup-back-button" class="nav-back setup-back" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span class="visually-hidden">Back to watch list</span></button>
@@ -147,7 +148,71 @@
         </div>
         <section id="favourites-list" class="favourites-list" aria-live="polite"></section>
       </section>
+
+      <section id="settings-view" class="view" aria-labelledby="settings-title" hidden>
+        <header class="topbar navbar">
+          <div class="nav-title">
+            <h1 id="settings-title">Settings</h1>
+          </div>
+        </header>
+        <!-- No Save button: each choice and field is saved as soon as it changes (see app.js). -->
+        <form id="settings-form" class="settings" novalidate>
+          <h2 id="data-source-title" class="list-section-title">Data source</h2>
+          <div class="settings-group" role="radiogroup" aria-labelledby="data-source-title">
+            <label class="settings-row settings-choice">
+              <input type="radio" name="dataSource" value="html" aria-describedby="source-html-detail" />
+              <span class="settings-row-main"><span class="settings-row-title">Website</span><span id="source-html-detail" class="settings-row-detail">Free, no key needed. Name search only finds people once their start lists are out, and rounds show no start times.</span></span>
+              <svg class="settings-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            </label>
+            <label class="settings-row settings-choice">
+              <input type="radio" name="dataSource" value="api" aria-describedby="source-api-detail" />
+              <span class="settings-row-main"><span class="settings-row-title">scoring.dance API</span><span id="source-api-detail" class="settings-row-detail">Needs your own key. Name search works before start lists are out, and rounds show their start times.</span></span>
+              <svg class="settings-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            </label>
+          </div>
+
+          <div id="api-settings" hidden>
+            <h2 class="list-section-title"><label for="api-key">API key</label></h2>
+            <div class="settings-group">
+              <div class="settings-row settings-field">
+                <input id="api-key" name="apiKey" type="password" placeholder="Paste your key" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-key-note" />
+                <button id="api-key-toggle" class="settings-reveal" type="button" aria-label="Show key" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="reveal-slash" d="M4 4l16 16"/></svg></button>
+              </div>
+              <div id="rate-limit-row" class="settings-row settings-value" hidden><span>Requests left</span><span id="rate-limit-value"></span></div>
+            </div>
+            <p id="api-key-note" class="list-section-note">Get one at <a href="https://rapidapi.com/goo1/api/scoring-dance" target="_blank" rel="noopener">RapidAPI</a>; there's a free plan. Your key stays on this device and is only sent to the API.</p>
+          </div>
+
+          <div class="settings-group settings-test">
+            <button id="test-connection-button" class="settings-row settings-action" type="button"><span id="test-connection-label">Test connection</span></button>
+          </div>
+          <p id="test-connection-result" class="list-section-note settings-result" role="status" hidden></p>
+
+          <details id="settings-advanced" class="settings-advanced">
+            <summary class="list-section-title">Advanced</summary>
+            <div id="proxy-settings">
+              <div class="settings-group">
+                <label class="settings-row settings-field settings-labelled" for="proxy-address"><span class="settings-field-label">Proxy address</span>
+                  <input id="proxy-address" name="proxy" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="proxy-note" />
+                </label>
+                <button id="proxy-preset" class="settings-row settings-action" type="button">Use allorigins.win</button>
+              </div>
+              <p id="proxy-note" class="list-section-note">For when scoring.dance stops letting other sites read its pages. The page's address is added at the end, or in place of {url}. A proxy also brings round start times.</p>
+            </div>
+            <div id="api-url-settings" hidden>
+              <div class="settings-group">
+                <label class="settings-row settings-field settings-labelled" for="api-url"><span class="settings-field-label">Custom API address</span>
+                  <input id="api-url" name="apiUrl" type="url" inputmode="url" placeholder="RapidAPI" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-url-note" />
+                </label>
+              </div>
+              <p id="api-url-note" class="list-section-note">Leave blank to use RapidAPI. Any server that offers the same API works.</p>
+            </div>
+          </details>
+        </form>
+      </section>
     </main>
+    <!-- One toast at a time, floating above the tab bar (see showToast in app.js). -->
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
     <!-- Outside <main>: the views' entry animation would otherwise make it scroll with the page. -->
     <div id="pull-indicator" class="pull-indicator" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></div>
 
@@ -228,6 +293,9 @@
         <div class="dialog-actions"><button class="button button-secondary" value="cancel">Keep it</button><button id="confirm-reset" class="button button-danger" value="confirm">Reset everything</button></div>
       </form>
     </dialog>
+    <!-- Classic scripts, run in this order: app.js uses the data sources the first two define. -->
+    <script src="data-source.js" defer></script>
+    <script src="html-source.js" defer></script>
     <script src="app.js" defer></script>
   </body>
 </html>

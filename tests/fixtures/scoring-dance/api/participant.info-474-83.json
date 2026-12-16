@@ -1,0 +1,102 @@
+{
+ "result": {
+  "pid": 95486,
+  "event_id": 474,
+  "bib": 83,
+  "prename": "Karolina",
+  "lastname": "Jozefowicz",
+  "name": "Karolina Jozefowicz",
+  "wsdc_id": 25988,
+  "country": "CZE",
+  "city": null,
+  "event": {
+   "id": 474,
+   "name": "Berlin Swing Revolution 2026"
+  },
+  "partner": null,
+  "dt_checkin": {
+   "unix": 1797019836,
+   "iso8601": "2026-12-11T21:10:36+01:00"
+  },
+  "competitions": [
+   {
+    "id": 3782,
+    "name": "Newcomer Jack&Jill",
+    "role": "L",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7569,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 7570,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3783,
+    "name": "Novice Jack&Jill",
+    "role": "F",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7571,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       2
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.00403285026550293,
+ "timestamp": {
+  "unix": 1797435765.341705,
+  "iso8601": "2026-12-16T15:42:45+00:00"
+ },
+ "request": {
+  "event": "474",
+  "bib": "83",
+  "_namespace": "participant",
+  "_method": "info",
+  "_format": "json"
+ }
+}

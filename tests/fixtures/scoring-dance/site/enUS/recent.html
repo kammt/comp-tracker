@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en-US" DIR="LTR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="author" content="Andreas Kasper <me@andi.dance>">
+    <title>scoring.dance - Past Events & Results</title>
+    <meta name="description" content="Results and competition details of past dance events on scoring.dance - West Coast Swing, Bachata, Zouk, Country and more." />
+<!---->
+  <!-- CSS and JS -->
+  <link id="css-dark" rel="stylesheet" href="/skins/grey/css/bootstrap4.dark.min.css" media="(prefers-color-scheme: dark)">
+  <link href="/skins/grey/css/main.css?v=4" rel="stylesheet">
+  </head>
+  <body>
+    <section class="d-none">
+      <h1>scoring.dance - Past Events & Results</h1>
+      <p>Results and competition details of past dance events on scoring.dance - West Coast Swing, Bachata, Zouk, Country and more.</p>
+    </section>
+    <nav class="navbar navbar-expand-md navbar-dark fi2xed-top bg-primary sticky-md-first">
+    <a class="navbar-brand" href="/enUS/">scoring.dance</a>      
+      <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarsExampleDefault" aria-controls="navbarsExampleDefault" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarsExampleDefault">
+        <ul class="navbar-nav">
+                    <li class="nav-item ">
+            <a class="nav-link" href="/enUS/"><i class="fa-solid fa-home-alt"></i>Home</a>
+          </li>
+          <li class="nav-item active">
+            <a class="nav-link" href="/enUS/recent"><i class="fal fa-trophy"></i> Results</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/scorer"><i class="fal fa-abacus"></i> Scorekeeper</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/comppass"><i class="fal fa-id-card"></i> CompPass</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/wsdc/worldranking.html"><i class="fal fa-ranking-star"></i> Ranking</a>
+          </li>
+          <li class="nav-item d-md-none d-lg-block ">
+            <a class="nav-link" href="/enUS/mock"><i class="fal fa-graduation-cap"></i> Mock Judging</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/supporters" title="Thank you"><i class="fal fa-heart"></i><span class="d-inline d-md-none d-xl-inline"> Thank you</span></a>
+          </li>
+        </ul>
+        <ul class="navbar-nav mr-auto">
+        </ul>
+		<ul class="navbar-nav">
+			<li class="nav-item dropdown">
+            <a id="nav_languages" class="nav-link dropdown-toggle" data-toggle="dropdown" data-target="DropdownLanguage" aria-haspopup="true" aria-expanded="false"><img src="https://library.goo1.de/flags/USA.png" style="height: 1rem;"/><span class="d-inline d-md-none ml-1">Language English</span></a>
+            <div id="DropdownLanguage" class="dropdown-menu" aria-labelledby="dropdown01"></div>
+          </li>
+		</ul>
+        <form method="GET" action="/enUS/search" target="_blank" class="form-inline my-2 my-lg-0" rel="nofollow">
+          <span class="input-group w-100 w-md-auto">
+            <input class="form-control" type="text" name="q" placeholder="search" aria-label="search">
+            <div class="input-group-append">
+              <button class="btn btn-outline-success my-0" type="submit">search</button>
+            </div>
+            </span>
+        </form>
+        <button class="darkmode-toggle" type="button" onclick="toggleDarkMode()" title="System">
+          <i class="fa-solid fa-circle-half-stroke"></i>
+        </button>
+      </div>
+    </nav>
+<div id="dv-banner" hidden data-slug="videoarchive"
+	data-api="https://5678.video/api/donate.status.jsonac?c=videoarchive"
+	data-url="https://5678.video/donate/videoarchive"
+	data-t-title="Help save years of West Coast Swing videos" data-t-button="Support" data-t-close="Close"
+	data-t-snow="SNOW livestream" data-t-budafest="Old video archive" data-t-buffer="Reserve for current projects"
+	data-t-drives="{x} of {y} hard drives" data-t-events="Future events saved: {x}"></div>
+<main id="main" role="main" class="pb-4"><!-- Hero Section -->
+<div class="hero-section">
+  <div class="container">
+    <div class="hero-content text-center">
+      <h1 class="hero-title">Past Events              </h1>
+      <p class="hero-subtitle">Results from events that have already taken place</p>
+    </div>
+  </div>
+</div>
+<!-- Skeleton Loader (visible until Vue mounts) -->
+<div id="skeleton-loader" class="skeleton-loader">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-xl-2 d-none d-xl-block"></div>
+      <div class="col-xl-8">
+        <div class="container">
+          <div class="timeframe-tabs">
+  <a href="/enUS/" class="timeframe-tab">
+    <i class="far fa-calendar-alt"></i> Upcoming Events  </a>
+  <a href="/enUS/recent" class="timeframe-tab active">
+    <i class="far fa-history"></i> Past Events  </a>
+</div>
+          <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" disabled placeholder="Search events by name or city...">
+          </div>
+          <div class="events-grid">
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                      </div>
+        </div>
+      </div>
+      <div class="col-xl-2 d-none d-xl-block"></div>
+    </div>
+  </div>
+</div>
+<div id="app" v-cloak>
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-xl-2 d-none d-xl-block"></div>
+      <!-- Main Content -->
+      <div class="col-xl-8">
+        <div class="container">
+          <!-- Filter Section -->
+          <div class="filter-section">
+            <!-- Upcoming / Past switch -->
+            <div class="timeframe-tabs">
+  <a href="/enUS/" class="timeframe-tab">
+    <i class="far fa-calendar-alt"></i> Upcoming Events  </a>
+  <a href="/enUS/recent" class="timeframe-tab active">
+    <i class="far fa-history"></i> Past Events  </a>
+</div>
+            <div class="filter-pills" style="margin-top: 1rem;">
+              <button class="filter-pill" :class="{ active: activeFilter === 'all' }" @click="setFilter('all')">All Dances</button>
+              <button class="filter-pill" :class="{ active: activeFilter === '1' }" @click="setFilter('1')">West Coast Swing</button>
+              <button class="filter-pill" :class="{ active: activeFilter === '4' }" @click="setFilter('4')">Bachata</button>
+              <button class="filter-pill" :class="{ active: activeFilter === '3' }" @click="setFilter('3')">Zouk</button>
+              <button class="filter-pill" :class="{ active: activeFilter === '5' }" @click="setFilter('5')">Country</button>
+            </div>
+            <div class="filter-row">
+              <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" v-model="searchQuery" placeholder="Search events by name or city...">
+              </div>
+              <select class="year-select" v-model="activeYear" aria-label="All years">
+                <option value="all">All years</option>
+                <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
+              </select>
+            </div>
+          </div>
+          <!-- Events Grid -->
+          <div class="events-grid">
+            <div
+              v-for="event in filteredEvents"
+              :key="event.id"
+              class="event-card"
+              :class="{
+                'cancelled': event.is_cancelled,
+                'cancelled-corona': event.is_cancelled_corona
+              }"
+            >
+              <!-- Corona Icon -->
+              <img
+                v-if="event.is_cancelled_corona"
+                src="/skins/grey/images/icon/coronav_icon_50x50.png"
+                class="corona-icon"
+                alt="Corona cancelled"
+              >
+              <!-- Event Image -->
+              <div class="event-card-image">
+                <a :href="event.url">
+                  <picture v-if="event.img_header_md5">
+                    <source :data-srcset="`/images/header/${event.img_header_md5}.webp?width=350`" type="image/webp">
+                    <img :src="`/images/header/${event.img_header_md5}.jpg?width=350`" class="lazyload" :alt="event.name">
+                  </picture>
+                </a>
+              </div>
+              <!-- Card Header -->
+              <div class="event-card-header">
+                <h2 class="event-card-title" :title="event.name">{{ event.name }}</h2>
+              </div>
+              <!-- Card Body -->
+              <div class="event-card-body">
+                <!-- Date -->
+                <div class="event-info-item">
+                  <i class="far fa-calendar-alt"></i>
+                  <span v-html="event.date_formatted"></span>
+                </div>
+                <!-- Location -->
+                <div v-if="event.city_name" class="event-info-item">
+                  <i class="far fa-map-marker-alt"></i>
+                  <img v-if="event.country_flag" :src="event.country_flag" :alt="event.country_name" :title="event.country_name">
+                  <span>{{ event.city_name }} ({{ event.country_name }})</span>
+                </div>
+              </div>
+              <!-- Card Footer with Buttons -->
+              <div class="event-card-footer">
+                <!-- Results Button -->
+                <a v-if="event.btn_results" :href="event.btn_results.url" class="event-btn event-btn-success">
+                  <i class="fal fa-trophy"></i>
+                  <span v-html="event.btn_results.text"></span>
+                </a>
+                <!-- News Button -->
+                <a v-if="event.btn_news" :href="event.btn_news.url" class="event-btn event-btn-news">
+                  <i class="fal fa-newspaper"></i>
+                  {{ event.btn_news.text }}
+                </a>
+              </div>
+            </div>
+          </div>
+          <!-- Empty State -->
+          <div v-if="filteredEvents.length === 0" class="empty-state">
+            <div class="empty-state-icon">
+              <i class="fas fa-search"></i>
+            </div>
+            <h3 class="empty-state-title">No events found</h3>
+            <p class="empty-state-text">Try adjusting your filters or search query</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-xl-2 d-none d-xl-block"></div>
+    </div>
+  </div>
+</div>
+<!-- Fallback ohne JavaScript (auch fuer Crawler): einfache Linkliste aller vergangenen Events -->
+<!-- Vue 3 CDN -->
+<script>
+const { createApp } = Vue;
+createApp({
+  data() {
+    return {
+      events: [],
+      activeFilter: 'all',
+      activeYear: 'all',
+      searchQuery: '',
+      translations: {
+        results: "Results",
+        news: "News"      }
+    }
+  },
+  computed: {
+    years() {
+      const set = new Set(this.events.map(e => e.year));
+      return Array.from(set).sort((a, b) => b - a);
+    },
+    filteredEvents() {
+      let filtered = this.events;
+      // Filter by dance type
+      if (this.activeFilter !== 'all') {
+        filtered = filtered.filter(event => {
+          if (this.activeFilter === '1') return event.is_wsdc == 1;
+          if (this.activeFilter === '3') return event.is_bzdc == 1;
+          if (this.activeFilter === '4') return event.is_bachatacouncil == 1;
+          if (this.activeFilter === '5') return event.is_country == 1;
+          return true;
+        });
+      }
+      // Filter by year
+      if (this.activeYear !== 'all') {
+        filtered = filtered.filter(event => String(event.year) === String(this.activeYear));
+      }
+      // Filter by search query
+      if (this.searchQuery.trim()) {
+        const query = this.searchQuery.toLowerCase();
+        filtered = filtered.filter(event =>
+          event.name.toLowerCase().includes(query) ||
+          (event.city_name && event.city_name.toLowerCase().includes(query)) ||
+          (event.country_name && event.country_name.toLowerCase().includes(query))
+        );
+      }
+      return filtered;
+    }
+  },
+  methods: {
+    setFilter(filter) {
+      this.activeFilter = filter;
+      // Update URL without reload
+      const url = new URL(window.location);
+      if (filter === 'all') {
+        url.searchParams.delete('type');
+      } else {
+        url.searchParams.set('type', filter);
+      }
+      window.history.pushState({}, '', url);
+    },
+    processEvents(rawEvents) {
+      const lang = "enUS";
+      return rawEvents.map(event => {
+        const processed = { ...event };
+        processed.url = `/${lang}/events/${event.id}/results/`;
+        processed.year = parseInt(event.dt_event_from.substring(0, 4), 10);
+        processed.is_cancelled = ['cancelled', 'cancelled_corona'].includes(event.event_status);
+        processed.is_cancelled_corona = event.event_status === 'cancelled_corona';
+        // Results button (only if published)
+        if (event.dt_publish && new Date() >= new Date(event.dt_publish)) {
+          processed.btn_results = {
+            url: processed.url,
+            text: this.translations.results + ' &raquo;'
+          };
+        }
+        // News button
+        if (event.has_news == 1) {
+          processed.btn_news = {
+            url: `/${lang}/events/${event.id}/news/`,
+            text: this.translations.news
+          };
+        }
+        return processed;
+      });
+    }
+  },
+  mounted() {
+    this.events = this.processEvents([{"0":"474","id":"474","1":"Berlin Swing Revolution 2026","name":"Berlin Swing Revolution 2026","2":"2026-12-10 00:00:00","dt_event_from":"2026-12-10 00:00:00","3":"2026-12-13 23:59:00","dt_event_to":"2026-12-13 23:59:00","4":"Europe/Berlin","timezone":"Europe/Berlin","5":"034c17946f41c890488d93d2a752bc9a","img_header_md5":"034c17946f41c890488d93d2a752bc9a","6":"DEU","country":"DEU","7":"64","city_wikidata_id":"64","8":"scheduled","event_status":"scheduled","9":"2026-12-13 15:55:55","dt_publish":"2026-12-13 15:55:55","10":"1","is_wsdc":"1","11":"0","is_bzdc":"0","12":"0","is_bachatacouncil":"0","13":"0","is_country":"0","14":null,"has_news":null,"country_name":"Germany","country_flag":"//library.goo1.de/flags/DEU.png","city_name":"Berlin","date_formatted":"12/10 - 12/13/2026"},{"0":"439","id":"439","1":"Santa Swing 2026","name":"Santa Swing 2026","2":"2026-12-10 00:00:00","dt_event_from":"2026-12-10 00:00:00","3":"2026-12-14 23:59:00","dt_event_to":"2026-12-14 23:59:00","4":"Europe/Warsaw","timezone":"Europe/Warsaw","5":"884acf6b5f79779baf51e7710a3b9f74","img_header_md5":"884acf6b5f79779baf51e7710a3b9f74","6":"POL","country":"POL","7":"31487","city_wikidata_id":"31487","8":"scheduled","event_status":"scheduled","9":"2026-12-13 00:43:05","dt_publish":"2026-12-13 00:43:05","10":"1","is_wsdc":"1","11":"0","is_bzdc":"0","12":"0","is_bachatacouncil":"0","13":null,"is_country":null,"14":null,"has_news":null,"country_name":"Poland","country_flag":"//library.goo1.de/flags/POL.png","city_name":"Kraków","date_formatted":"12/10 - 12/14/2026"},{"0":"467","id":"467","1":"Winter White 2026","name":"Winter White 2026","2":"2026-12-03 00:00:00","dt_event_from":"2026-12-03 00:00:00","3":"2026-12-07 23:59:00","dt_event_to":"2026-12-07 23:59:00","4":"Europe/Oslo","timezone":"Europe/Oslo","5":"eb8b926682069d084ca6eb0463d25287","img_header_md5":"eb8b926682069d084ca6eb0463d25287","6":"NOR","country":"NOR","7":"585","city_wikidata_id":"585","8":"scheduled","event_status":"scheduled","9":"2026-12-06 18:41:32","dt_publish":"2026-12-06 18:41:32","10":"1","is_wsdc":"1","11":"0","is_bzdc":"0","12":"0","is_bachatacouncil":"0","13":"0","is_country":"0","14":null,"has_news":null,"country_name":"Norway","country_flag":"//library.goo1.de/flags/NOR.png","city_name":"Oslo","date_formatted":"12/03 - 12/07/2026"},{"0":"450","id":"450","1":"Augsburg Westie Station 2026","name":"Augsburg Westie Station 2026","2":"2026-10-22 00:00:00","dt_event_from":"2026-10-22 00:00:00","3":"2026-10-25 23:59:00","dt_event_to":"2026-10-25 23:59:00","4":"Europe/Berlin","timezone":"Europe/Berlin","5":"a3c6f3ea92b836b202aa9fde42965de7","img_header_md5":"a3c6f3ea92b836b202aa9fde42965de7","6":"DEU","country":"DEU","7":null,"city_wikidata_id":null,"8":"scheduled","event_status":"scheduled","9":"2026-10-25 00:03:45","dt_publish":"2026-10-25 00:03:45","10":"1","is_wsdc":"1","11":"0","is_bzdc":"0","12":"0","is_bachatacouncil":"0","13":null,"is_country":null,"14":null,"has_news":null,"country_name":"Germany","country_flag":"//library.goo1.de/flags/DEU.png","date_formatted":"10/22 - 10/25/2026"},{"0":"215","id":"215","1":"Bachatation Festival 2025","name":"Bachatation Festival 2025","2":"2025-02-20 06:00:00","dt_event_from":"2025-02-20 06:00:00","3":"2025-02-23 23:00:00","dt_event_to":"2025-02-23 23:00:00","4":null,"timezone":null,"5":"c0e9f625534536fa2ac2dcdadd389cb9","img_header_md5":"c0e9f625534536fa2ac2dcdadd389cb9","6":"DEU","country":"DEU","7":null,"city_wikidata_id":null,"8":"scheduled","event_status":"scheduled","9":"2025-02-23 15:42:51","dt_publish":"2025-02-23 15:42:51","10":null,"is_wsdc":null,"11":null,"is_bzdc":null,"12":"1","is_bachatacouncil":"1","13":null,"is_country":null,"14":null,"has_news":null,"country_name":"Germany","country_flag":"//library.goo1.de/flags/DEU.png","date_formatted":"02/20 - 02/23/2025"},{"0":"47","id":"47","1":"Scandinavian Open WCS 2021 [SNOW 2021]","name":"Scandinavian Open WCS 2021 [SNOW 2021]","2":"2021-11-05 01:00:00","dt_event_from":"2021-11-05 01:00:00","3":"2021-11-08 09:00:00","dt_event_to":"2021-11-08 09:00:00","4":"Europe/Stockholm","timezone":"Europe/Stockholm","5":"c9d2da27e651900e9217e3a0104a6b35","img_header_md5":"c9d2da27e651900e9217e3a0104a6b35","6":"SWE","country":"SWE","7":"1754","city_wikidata_id":"1754","8":"cancelled_corona","event_status":"cancelled_corona","9":null,"dt_publish":null,"10":"1","is_wsdc":"1","11":null,"is_bzdc":null,"12":null,"is_bachatacouncil":null,"13":"0","is_country":"0","14":null,"has_news":null,"country_name":"Sweden","country_flag":"//library.goo1.de/flags/SWE.png","city_name":"Stockholm","date_formatted":"11/05 - 11/08/2021"}]);
+    // Remove skeleton loader
+    document.getElementById('skeleton-loader')?.remove();
+    // Set initial filter from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const typeParam = urlParams.get('type');
+    if (typeParam) {
+      this.activeFilter = typeParam;
+    }
+  }
+}).mount('#app');
+</script>
+    </main>
+    <link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
+</body>
+</html>

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en-US" DIR="LTR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="author" content="Andreas Kasper <me@andi.dance>">
+    <title>scoring.dance - Dance Competition Scoring</title>
+    <meta name="description" content="Get all competition information and competition results at scoring.dance. For all dances like West Coast Swing, Salsa, Bachata, Zouk and Ballroom." />
+<!---->
+  <!-- CSS and JS -->
+  <link id="css-dark" rel="stylesheet" href="/skins/grey/css/bootstrap4.dark.min.css" media="(prefers-color-scheme: dark)">
+  <link href="/skins/grey/css/main.css?v=4" rel="stylesheet">
+  </head>
+  <body>
+    <section class="d-none">
+      <h1>scoring.dance - Dance Competition Scoring</h1>
+      <p>Get all competition information and competition results at scoring.dance. For all dances like West Coast Swing, Salsa, Bachata, Zouk and Ballroom.</p>
+    </section>
+    <nav class="navbar navbar-expand-md navbar-dark fi2xed-top bg-primary sticky-md-first">
+    <a class="navbar-brand" href="/enUS/">scoring.dance</a>      
+      <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarsExampleDefault" aria-controls="navbarsExampleDefault" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarsExampleDefault">
+        <ul class="navbar-nav">
+                    <li class="nav-item active">
+            <a class="nav-link" href="/enUS/"><i class="fa-solid fa-home-alt"></i>Home</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/recent"><i class="fal fa-trophy"></i> Results</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/scorer"><i class="fal fa-abacus"></i> Scorekeeper</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/comppass"><i class="fal fa-id-card"></i> CompPass</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/wsdc/worldranking.html"><i class="fal fa-ranking-star"></i> Ranking</a>
+          </li>
+          <li class="nav-item d-md-none d-lg-block ">
+            <a class="nav-link" href="/enUS/mock"><i class="fal fa-graduation-cap"></i> Mock Judging</a>
+          </li>
+          <li class="nav-item ">
+            <a class="nav-link" href="/enUS/supporters" title="Thank you"><i class="fal fa-heart"></i><span class="d-inline d-md-none d-xl-inline"> Thank you</span></a>
+          </li>
+        </ul>
+        <ul class="navbar-nav mr-auto">
+        </ul>
+		<ul class="navbar-nav">
+			<li class="nav-item dropdown">
+            <a id="nav_languages" class="nav-link dropdown-toggle" data-toggle="dropdown" data-target="DropdownLanguage" aria-haspopup="true" aria-expanded="false"><img src="https://library.goo1.de/flags/USA.png" style="height: 1rem;"/><span class="d-inline d-md-none ml-1">Language English</span></a>
+            <div id="DropdownLanguage" class="dropdown-menu" aria-labelledby="dropdown01"></div>
+          </li>
+		</ul>
+        <form method="GET" action="/enUS/search" target="_blank" class="form-inline my-2 my-lg-0" rel="nofollow">
+          <span class="input-group w-100 w-md-auto">
+            <input class="form-control" type="text" name="q" placeholder="search" aria-label="search">
+            <div class="input-group-append">
+              <button class="btn btn-outline-success my-0" type="submit">search</button>
+            </div>
+            </span>
+        </form>
+        <button class="darkmode-toggle" type="button" onclick="toggleDarkMode()" title="System">
+          <i class="fa-solid fa-circle-half-stroke"></i>
+        </button>
+      </div>
+    </nav>
+<div id="dv-banner" hidden data-slug="videoarchive"
+	data-api="https://5678.video/api/donate.status.jsonac?c=videoarchive"
+	data-url="https://5678.video/donate/videoarchive"
+	data-t-title="Help save years of West Coast Swing videos" data-t-button="Support" data-t-close="Close"
+	data-t-snow="SNOW livestream" data-t-budafest="Old video archive" data-t-buffer="Reserve for current projects"
+	data-t-drives="{x} of {y} hard drives" data-t-events="Future events saved: {x}"></div>
+<main id="main" role="main" class="pb-4">
+<!-- Hero Section -->
+<div class="hero-section">
+  <div class="container">
+    <div class="hero-content text-center">
+      <h1 class="hero-title">scoring.dance              </h1>
+    </div>
+  </div>
+</div>
+<!-- Skeleton Loader (visible until Vue mounts) -->
+<div id="skeleton-loader" class="skeleton-loader">
+  <div class="container-fluid">
+    <div class="row">
+      <div class="col-xl-2 d-none d-xl-block"></div>
+      <div class="col-xl-8">
+        <div class="container">
+          <div class="timeframe-tabs">
+  <a href="/enUS/" class="timeframe-tab active">
+    <i class="far fa-calendar-alt"></i> Upcoming Events  </a>
+  <a href="/enUS/recent" class="timeframe-tab">
+    <i class="far fa-history"></i> Past Events  </a>
+</div>
+          <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" disabled placeholder="Search events by name or city...">
+          </div>
+          <div class="events-grid">
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                        <div class="skeleton-card">
+              <div class="skeleton-card-image skeleton"></div>
+              <div class="skeleton-card-body">
+                <div class="skeleton-line title skeleton"></div>
+                <div class="skeleton-line skeleton" style="width:65%"></div>
+                <div class="skeleton-line short skeleton"></div>
+                <div class="skeleton-line btn skeleton"></div>
+              </div>
+            </div>
+                      </div>
+        </div>
+      </div>
+      <div class="col-xl-2 d-none d-xl-block"></div>
+    </div>
+  </div>
+</div>
+<div id="app" v-cloak>
+  <div class="container-fluid">
+    <div class="row">
+      <!-- Left Skyscraper Ad (Desktop only) -->
+      <div class="col-xl-2 d-none d-xl-block d-none">
+        <div class="ad-skyscraper" style=" display: none !important;">
+          <div>📢 Advertisement Space 160x600</div>
+        </div>
+      </div>
+      <!-- Main Content -->
+      <div class="col-xl-8">
+        <div class="container">
+          <!-- Top Banner Ad -->
+          <div class="ad-banner-top d-none" style="display: none !important;">
+            <div>
+              <i class="fas fa-ad fa-2x mb-2"></i>
+              <div><strong>Advertisement Space</strong></div>
+              <div class="small">728x90 Leaderboard</div>
+            </div>
+          </div>
+          <!-- Filter Section -->
+          <div class="filter-section">
+            <!-- Upcoming / Past switch -->
+            <div class="timeframe-tabs">
+  <a href="/enUS/" class="timeframe-tab active">
+    <i class="far fa-calendar-alt"></i> Upcoming Events  </a>
+  <a href="/enUS/recent" class="timeframe-tab">
+    <i class="far fa-history"></i> Past Events  </a>
+</div>
+            <div class="filter-pills" style="display: none;">
+              <button 
+                class="filter-pill" 
+                :class="{ active: activeFilter === 'all' }"
+                @click="setFilter('all')"
+              >
+                All Dances              </button>
+              <button 
+                class="filter-pill" 
+                :class="{ active: activeFilter === '1' }"
+                @click="setFilter('1')"
+              >
+                West Coast Swing
+              </button>
+              <button 
+                class="filter-pill" 
+                :class="{ active: activeFilter === '4' }"
+                @click="setFilter('4')"
+              >
+                Bachata
+              </button>
+              <button 
+                class="filter-pill" 
+                :class="{ active: activeFilter === '3' }"
+                @click="setFilter('3')"
+              >
+                Zouk
+              </button>
+              <button 
+                class="filter-pill" 
+                :class="{ active: activeFilter === '5' }"
+                @click="setFilter('5')"
+              >
+                Country
+              </button>
+            </div>
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input 
+                type="text" 
+                v-model="searchQuery" 
+                placeholder="Search events by name or city..."
+              >
+            </div>
+          </div>
+          <!-- Events Grid -->
+          <div class="events-grid">
+            <div 
+              v-for="event in filteredEvents" 
+              :key="event.id"
+              class="event-card"
+              :class="{ 
+                'cancelled': event.is_cancelled, 
+                'cancelled-corona': event.is_cancelled_corona 
+              }"
+            >
+              <!-- Corona Icon -->
+              <img 
+                v-if="event.is_cancelled_corona" 
+                src="/skins/grey/images/icon/coronav_icon_50x50.png" 
+                class="corona-icon"
+                alt="Corona cancelled"
+              >
+              <!-- Event Image -->
+              <div class="event-card-image">
+                <picture v-if="event.img_header_md5">
+                  <source 
+                    :data-srcset="`/images/header/${event.img_header_md5}.webp?width=350`" 
+                    type="image/webp"
+                  >
+                  <img 
+                    :src="`/images/header/${event.img_header_md5}.jpg?width=350`" 
+                    class="lazyload"
+                    :alt="event.name"
+                  >
+                </picture>
+                <!-- Event Badge -->
+                <div v-if="event.badge" class="event-badge" :class="event.badge.type">
+                  {{ event.badge.text }}
+                </div>
+              </div>
+              <!-- Card Header -->
+              <div class="event-card-header">
+                <h2 class="event-card-title" :title="event.name">{{ event.name }}</h2>
+              </div>
+              <!-- Card Body -->
+              <div class="event-card-body">
+                <!-- Date -->
+                <div class="event-info-item">
+                  <i class="far fa-calendar-alt"></i>
+                  <span v-html="event.date_formatted"></span>
+                </div>
+                <!-- Location -->
+                <div v-if="event.city_name" class="event-info-item">
+                  <i class="far fa-map-marker-alt"></i>
+                  <img 
+                    v-if="event.country_flag" 
+                    :src="event.country_flag" 
+                    :alt="event.country_name"
+                    :title="event.country_name"
+                  >
+                  <span>{{ event.city_name }} ({{ event.country_name }})</span>
+                </div>
+                              </div>
+              <!-- Card Footer with Buttons -->
+              <div class="event-card-footer">
+                <!-- Registration Button -->
+                <a 
+                  v-if="event.btn_register" 
+                  :href="event.btn_register.url" 
+                  class="event-btn event-btn-primary"
+                  :target="event.btn_register.external ? '_blank' : ''"
+                  :rel="event.btn_register.external ? 'nofollow' : ''"
+                >
+                  <img 
+                    v-if="event.btn_register.icon" 
+                    :src="event.btn_register.icon" 
+                    style="height: 1rem;"
+                  >
+                  <span v-html="event.btn_register.text"></span>
+                </a>
+                <!-- Wall/Lists Button -->
+                <a 
+                  v-if="event.btn_wall" 
+                  :href="event.btn_wall.url" 
+                  class="event-btn event-btn-warning"
+                >
+                  <span v-html="event.btn_wall.text"></span
+                </a>
+                <!-- Mock Judging Button -->
+                <a 
+                  v-if="event.btn_mock" 
+                  :href="event.btn_mock.url" 
+                  class="event-btn event-btn-secondary"
+                >
+                  <i class="fa-solid fa-graduation-cap"></i>
+                  <span v-html="event.btn_mock.text"></span
+                </a>
+                <!-- Results Button -->
+                <a 
+                  v-if="event.btn_results" 
+                  :href="event.btn_results.url" 
+                  class="event-btn event-btn-success"
+                >
+                  <span v-html="event.btn_results.text"></span>
+                </a>
+                <!-- Tickets Button -->
+                <a 
+                  v-if="event.btn_tickets" 
+                  :href="event.btn_tickets.url" 
+                  class="event-btn event-btn-secondary"
+                  target="_blank"
+                  rel="nofollow"
+                >
+                  <i class="far fa-ticket-alt"></i>
+                  <span v-html="event.btn_tickets.text"></span>
+                </a>
+                <!-- Facebook Button -->
+                <a 
+                  v-if="event.btn_facebook" 
+                  :href="event.btn_facebook.url" 
+                  class="event-btn event-btn-secondary"
+                  target="_blank"
+                  rel="nofollow"
+                  style="background: #3b5998; color: white; border: none;"
+                >
+                  <i class="fa-brands fa-facebook"></i>
+                </a>
+                <!-- News Button -->
+                <a 
+                  v-if="event.btn_news" 
+                  :href="event.btn_news.url" 
+                  class="event-btn event-btn-news"
+                >
+                  <i class="fal fa-newspaper"></i>
+                  {{ event.btn_news.text }}
+                </a>
+              </div>
+            </div>
+          </div>
+          <!-- Empty State -->
+          <div v-if="filteredEvents.length === 0" class="empty-state">
+            <div class="empty-state-icon">
+              <i class="fas fa-search"></i>
+            </div>
+            <h3 class="empty-state-title">No events found</h3>
+            <p class="empty-state-text">Try adjusting your filters or search query</p>
+          </div>
+          <!-- Link to Recent Events -->
+          <div class="text-center mb-5">
+            <a href="/enUS/recent" class="event-btn event-btn-secondary" style="display: inline-flex;">
+              <i class="far fa-history"></i>
+              View Past Events            </a>
+          </div>
+        </div>
+      </div>
+      <!-- Right Skyscraper Ad (Desktop only) -->
+      <div class="col-xl-2 d-none d-xl-block d-none" style=" display: none !important;">
+        <div class="ad-skyscraper">
+          <div>📢 Advertisement Space 160x600</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Vue 3 CDN -->
+<script>
+const { createApp } = Vue;
+createApp({
+  data() {
+    return {
+      events: [],
+      activeFilter: 'all',
+      searchQuery: '',
+      weekdayNames: ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+      translations: {
+        register: "register",
+        results: "Results",
+        lists: "Lists",
+        tickets: "Tickets",
+        news: "News",
+        mockjudging: "mockjudging",
+        live_now: "LIVE NOW",
+        starts_in_day: "starts in %d day",
+        registration_open: "REGISTRATION OPEN"      }
+    }
+  },
+  computed: {
+    filteredEvents() {
+      let filtered = this.events;
+      // Filter by dance type
+      if (this.activeFilter !== 'all') {
+        filtered = filtered.filter(event => {
+          if (this.activeFilter === '1') return event.is_wsdc;
+          if (this.activeFilter === '3') return event.is_bzdc;
+          if (this.activeFilter === '4') return event.is_bachatacouncil;
+          if (this.activeFilter === '5') return event.is_country;
+          return true;
+        });
+      }
+      // Filter by search query
+      if (this.searchQuery.trim()) {
+        const query = this.searchQuery.toLowerCase();
+        filtered = filtered.filter(event => 
+          event.name.toLowerCase().includes(query) || 
+          (event.city_name && event.city_name.toLowerCase().includes(query)) ||
+          (event.country_name && event.country_name.toLowerCase().includes(query))
+        );
+      }
+      return filtered;
+    }
+  },
+  methods: {
+    setFilter(filter) {
+      this.activeFilter = filter;
+      // Update URL without reload
+      const url = new URL(window.location);
+      if (filter === 'all') {
+        url.searchParams.delete('type');
+      } else {
+        url.searchParams.set('type', filter);
+      }
+      window.history.pushState({}, '', url);
+    },
+    formatDate(dateFrom, dateTo) {
+      const from = new Date(dateFrom);
+      const to = new Date(dateTo);
+      // If same day
+      if (dateFrom.substring(0, 10) === dateTo.substring(0, 10)) {
+        return this.weekdayNames[from.getDay()] + ' ' + this.formatDateShort(from);
+      }
+      return this.formatDateShort(from) + ' - ' + this.formatDateShort(to);
+    },
+    formatDateShort(date) {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+      return `${day}.${month}.${year}`;
+    },
+    getEventBadge(event) {
+      const now = new Date();
+      const eventStart = new Date(event.dt_event_from);
+      const eventEnd = new Date(event.dt_event_to);
+      // Live now
+      if (now >= eventStart && now <= eventEnd) {
+        return { type: 'live', text: this.translations.live_now };
+      }
+      // Starting soon (within 7 days)
+      const daysUntil = Math.ceil((eventStart - now) / (1000 * 60 * 60 * 24));
+      if (daysUntil > 0 && daysUntil <= 7) {
+        return { type: 'soon', text: this.translations.starts_in_day.replace('%d', daysUntil) };
+      }
+      // Registration open
+      if (event.dt_preregister_bis && now < new Date(event.dt_preregister_bis)) {
+        return { type: 'registration', text: this.translations.registration_open };
+      }
+      return null;
+    },
+    processEvents(rawEvents) {
+      const lang = "enUS";
+      return rawEvents.map(event => {
+        const processed = { ...event };
+        // Use server-side i18n formatted date (falls back to JS formatting if missing)
+        processed.date_formatted = event.date_formatted || this.formatDate(event.dt_event_from, event.dt_event_to);
+        // Get badge
+        processed.badge = this.getEventBadge(event);
+        // Check if cancelled
+        processed.is_cancelled = ['cancelled', 'cancelled_corona'].includes(event.event_status);
+        processed.is_cancelled_corona = event.event_status === 'cancelled_corona';
+        // CO2 neutral for Germany/Austria
+        processed.is_co2_neutral = ['DEU', 'AUT'].includes(event.country);
+        // Process buttons
+        const now = new Date();
+        const eventEnd = new Date(event.dt_event_to);
+        if (!processed.is_cancelled) {
+          // Registration button
+          if (event.danceapp_register_event_id) {
+            processed.btn_register = {
+              url: `https://danceapp.net/events/${event.danceapp_register_event_id}/register`,
+              text: this.translations.register + ' &raquo;',
+              external: true,
+              icon: 'https://danceapp.net/favicon.png'
+            };
+          } else if (event.dt_preregister_bis && now < new Date(event.dt_preregister_bis)) {
+            processed.btn_register = {
+              url: `/${lang}/events/${event.id}/register`,
+              text: this.translations.register + ' &raquo;',
+              external: false
+            };
+          }
+          // Wall/Lists button
+          if (new Date(event.dt_event_from) <= now && eventEnd >= now) {
+            processed.btn_wall = {
+              url: `/${lang}/events/${event.id}/wall`,
+              text: this.translations.lists + ' &raquo;'
+            };
+          }
+          // Mock judging button
+          if (event.is_mockjudge_shownfront == 1 && now < eventEnd) {
+            processed.btn_mock = {
+              url: `/${lang}/events/${event.id}/mock`,
+              text: this.translations.mockjudging + ' &raquo;'
+            };
+          }
+          // Tickets button
+          if (event.url_ticket) {
+            processed.btn_tickets = {
+              url: event.url_ticket,
+              text: this.translations.tickets + ' &raquo;'
+            };
+          }
+          // Facebook button
+          if (event.facebook_event_id) {
+            processed.btn_facebook = {
+              url: `https://www.facebook.com/events/${event.facebook_event_id}/`
+            };
+          }
+        }
+        // Results button (always show if published)
+        if (event.dt_publish && now >= new Date(event.dt_publish)) {
+          processed.btn_results = {
+            url: `/${lang}/events/${event.id}/results/`,
+            text: this.translations.results + ' &raquo;'
+          };
+        }
+        // News button
+        if (event.has_news == 1) {
+          processed.btn_news = {
+            url: `/${lang}/events/${event.id}/news/`,
+            text: this.translations.news
+          };
+        }
+        return processed;
+      });
+    }
+  },
+  mounted() {
+    // Load events from PHP
+    this.events = this.processEvents([{"0":"476","id":"476","1":"Swiss Open WCS 2026","name":"Swiss Open WCS 2026","2":null,"festival_id":null,"3":null,"wsdc_event_id":null,"4":"1","event_type":"1","5":"5","calculation_model":"5","6":null,"slug":null,"7":"wsdc","dances":"wsdc","8":"1","is_wsdc":"1","9":"0","is_taf":"0","10":"0","is_bzdc":"0","11":"0","is_bachatacouncil":"0","12":null,"is_country":null,"13":"6609e04988623cb5be9de7ae58c9c752","img_header_md5":"6609e04988623cb5be9de7ae58c9c752","14":null,"facebook_event_id":null,"15":"2026-12-18 00:00:00","dt_event_from":"2026-12-18 00:00:00","16":"2026-12-20 23:59:00","dt_event_to":"2026-12-20 23:59:00","17":null,"city":null,"18":"71","city_wikidata_id":"71","19":"CHE","country":"CHE","20":"Europe/Zurich","timezone":"Europe/Zurich","21":"CHF","currency":"CHF","22":"EUR","currency2":"EUR","23":null,"paypal_email":null,"24":null,"paypal_fee_percent":null,"25":null,"stripe_api_private":null,"26":"acct_1UmWKrRWH6iL8k2M","stripe_connect_account_id":"acct_1UmWKrRWH6iL8k2M","27":"customer","stripe_connect_whotakesfees":"customer","28":"0","goo1_paypal_enabled":"0","29":null,"num_couples_floor":null,"30":"https://danceapp.net/de-de/events/160-Swiss_Open_2026/","url_ticket":"https://danceapp.net/de-de/events/160-Swiss_Open_2026/","31":null,"steprightsolution_sync_url":null,"32":null,"steprightsolution_sync_sleep":null,"33":null,"is_judge_hide_times":null,"34":null,"is_mockjudge_shownfront":null,"35":"0","allow_mockjudge_facebook":"0","36":"1","allow_mockjudge_patreon":"1","37":"1","allow_mockjudging_by_ed":"1","38":"1","allow_mockjudging_by_hj":"1","39":"1","is_mockjudge_free":"1","40":"0","bib2go_enabled":"0","41":null,"bib2go_resbib_start":null,"42":null,"bib2go_resbib_end":null,"43":"{\"registration\":{\"ask_instagram_id\":false,\"ask_picture\":false},\"regstatus\":{\"desk_hours\":\"\",\"bib_pickup_until\":null,\"selfprint_bib\":false},\"allowed_wifis\":{\"judges\":[]}}","data":"{\"registration\":{\"ask_instagram_id\":false,\"ask_picture\":false},\"regstatus\":{\"desk_hours\":\"\",\"bib_pickup_until\":null,\"selfprint_bib\":false},\"allowed_wifis\":{\"judges\":[]}}","44":"2026-12-11 00:00:00","dt_preregister_von":"2026-12-11 00:00:00","45":"2026-12-21 01:00:00","dt_preregister_bis":"2026-12-21 01:00:00","46":null,"dt_aktionspreis_von":null,"47":null,"dt_aktionspreis_bis":null,"48":null,"dt_awardresults":null,"49":null,"dt_publish":null,"50":null,"is_judgesschedule_visible":null,"51":null,"is_showschedule":null,"52":"0","is_emcee_awards_visible":"0","53":"0","is_closed":"0","54":null,"is_vaccinatedonly":null,"55":"scheduled","event_status":"scheduled","56":"1","visible":"1","57":"2026-12-14 10:18:27","stamp":"2026-12-14 10:18:27","58":"1","is_marsh_tablet_final":"1","59":null,"has_wall":null,"60":null,"danceapp_register_event_id":null,"61":null,"has_news":null,"country_name":"Switzerland","country_flag":"//library.goo1.de/flags/CHE.png","city_name":"Geneva","date_formatted":"12/18 - 12/20/2026"},{"0":"466","id":"466","1":"New Year's Swing Fling 2026","name":"New Year's Swing Fling 2026","2":null,"festival_id":null,"3":"214","wsdc_event_id":"214","4":"1","event_type":"1","5":"5","calculation_model":"5","6":null,"slug":null,"7":"wsdc","dances":"wsdc","8":"1","is_wsdc":"1","9":"0","is_taf":"0","10":"0","is_bzdc":"0","11":"0","is_bachatacouncil":"0","12":null,"is_country":null,"13":"fe4ab69c2769936fe2cf68daddfbdd5d","img_header_md5":"fe4ab69c2769936fe2cf68daddfbdd5d","14":"940013918519118","facebook_event_id":"940013918519118","15":"2026-12-30 00:00:00","dt_event_from":"2026-12-30 00:00:00","16":"2027-01-03 23:59:00","dt_event_to":"2027-01-03 23:59:00","17":null,"city":null,"18":"84","city_wikidata_id":"84","19":"GBR","country":"GBR","20":"Europe/London","timezone":"Europe/London","21":"GBP","currency":"GBP","22":"","currency2":"","23":null,"paypal_email":null,"24":null,"paypal_fee_percent":null,"25":null,"stripe_api_private":null,"26":"acct_1UkMe8DZFTQCctNp","stripe_connect_account_id":"acct_1UkMe8DZFTQCctNp","27":"ed","stripe_connect_whotakesfees":"ed","28":"0","goo1_paypal_enabled":"0","29":"30","num_couples_floor":"30","30":"https://www.nysf.uk/registration","url_ticket":"https://www.nysf.uk/registration","31":null,"steprightsolution_sync_url":null,"32":null,"steprightsolution_sync_sleep":null,"33":null,"is_judge_hide_times":null,"34":null,"is_mockjudge_shownfront":null,"35":"0","allow_mockjudge_facebook":"0","36":"1","allow_mockjudge_patreon":"1","37":"1","allow_mockjudging_by_ed":"1","38":"1","allow_mockjudging_by_hj":"1","39":"0","is_mockjudge_free":"0","40":"1","bib2go_enabled":"1","41":null,"bib2go_resbib_start":null,"42":null,"bib2go_resbib_end":null,"43":"{\"registration\":{\"ask_instagram_id\":false,\"ask_picture\":false},\"regstatus\":{\"desk_hours\":\"\",\"bib_pickup_until\":\"2027-01-01 18:00:00\",\"selfprint_bib\":false},\"allowed_wifis\":{\"judges\":[]},\"wsdc\":{\"fee\":{\"paymethod\":\"auto\",\"cc\":{\"type\":\"\",\"owner\":\"\",\"month\":\"01\",\"year\":\"2026\"},\"dd\":{\"owner\":\"\",\"iban\":\"\",\"bic\":\"\"}}},\"invoice\":{\"company\":\"NYSF Ltd\",\"firstname\":\"Steven\",\"lastname\":\"Hunt\",\"street\":\"44a Oxford Road\",\"postalcode\":\"NW65SL\",\"city\":\"London\",\"email\":\"nyswingfling@gmail.com\",\"vatid\":\"\",\"iban\":\"\",\"paypal\":\"\"}}","data":"{\"registration\":{\"ask_instagram_id\":false,\"ask_picture\":false},\"regstatus\":{\"desk_hours\":\"\",\"bib_pickup_until\":\"2027-01-01 18:00:00\",\"selfprint_bib\":false},\"allowed_wifis\":{\"judges\":[]},\"wsdc\":{\"fee\":{\"paymethod\":\"auto\",\"cc\":{\"type\":\"\",\"owner\":\"\",\"month\":\"01\",\"year\":\"2026\"},\"dd\":{\"owner\":\"\",\"iban\":\"\",\"bic\":\"\"}}},\"invoice\":{\"company\":\"NYSF Ltd\",\"firstname\":\"Steven\",\"lastname\":\"Hunt\",\"street\":\"44a Oxford Road\",\"postalcode\":\"NW65SL\",\"city\":\"London\",\"email\":\"nyswingfling@gmail.com\",\"vatid\":\"\",\"iban\":\"\",\"paypal\":\"\"}}","44":"1970-01-01 00:00:00","dt_preregister_von":"1970-01-01 00:00:00","45":"2027-01-03 23:59:00","dt_preregister_bis":"2027-01-03 23:59:00","46":null,"dt_aktionspreis_von":null,"47":null,"dt_aktionspreis_bis":null,"48":null,"dt_awardresults":null,"49":null,"dt_publish":null,"50":"0","is_judgesschedule_visible":"0","51":null,"is_showschedule":null,"52":"0","is_emcee_awards_visible":"0","53":"0","is_closed":"0","54":null,"is_vaccinatedonly":null,"55":"scheduled","event_status":"scheduled","56":"1","visible":"1","57":"2026-12-15 10:31:03","stamp":"2026-12-15 10:31:03","58":"0","is_marsh_tablet_final":"0","59":null,"has_wall":null,"60":null,"danceapp_register_event_id":null,"61":null,"has_news":null,"country_name":"United Kingdom","country_flag":"//library.goo1.de/flags/GBR.png","city_name":"London","date_formatted":"12/30/2026-01/03/2027"},{"0":"350","id":"350","1":"SwingVester 2026/27 WSDC","name":"SwingVester 2026/27 WSDC","2":null,"festival_id":null,"3":"289","wsdc_event_id":"289","4":"1","event_type":"1","5":"5","calculation_model":"5","6":null,"slug":null,"7":"wsdc","dances":"wsdc","8":"1","is_wsdc":"1","9":"0","is_taf":"0","10":"0","is_bzdc":"0","11":"0","is_bachatacouncil":"0","12":null,"is_country":null,"13":"16fef866437adadc1822f69937ef7da7","img_header_md5":"16fef866437adadc1822f69937ef7da7","14":null,"facebook_event_id":null,"15":"2026-12-31 00:00:00","dt_event_from":"2026-12-31 00:00:00","16":"2027-01-05 23:59:00","dt_event_to":"2027-01-05 23:59:00","17":null,"city":null,"18":"178582","city_wikidata_id":"178582","19":"AUT","country":"AUT","20":"Europe/Vienna","timezone":"Europe/Vienna","21":"EUR","currency":"EUR","22":"","currency2":"","23":"roland@hamm.at","paypal_email":"roland@hamm.at","24":null,"paypal_fee_percent":null,"25":null,"stripe_api_private":null,"26":"acct_1S3lgNDm2gATOW3i","stripe_connect_account_id":"acct_1S3lgNDm2gATOW3i","27":"ed","stripe_connect_whotakesfees":"ed","28":"0","goo1_paypal_enabled":"0","29":"18","num_couples_floor":"18","30":"","url_ticket":"","31":null,"steprightsolution_sync_url":null,"32":null,"steprightsolution_sync_sleep":null,"33":null,"is_judge_hide_times":null,"34":null,"is_mockjudge_shownfront":null,"35":"0","allow_mockjudge_facebook":"0","36":"1","allow_mockjudge_patreon":"1","37":"0","allow_mockjudging_by_ed":"0","38":"1","allow_mockjudging_by_hj":"1","39":"0","is_mockjudge_free":"0","40":"1","bib2go_enabled":"1","41":null,"bib2go_resbib_start":null,"42":null,"bib2go_resbib_end":null,"43":"{\"num\":{\"maxdanceronfloor\":30},\"wsdc\":{\"fee\":{\"paymethod\":\"auto\",\"cc\":{\"type\":\"\",\"owner\":\"\",\"month\":\"01\",\"year\":\"2026\"},\"dd\":{\"owner\":\"\",\"iban\":\"\",\"bic\":\"\"}}},\"invoice\":{\"company\":\"Apire GmbH\",\"firstname\":\"Roland\",\"lastname\":\"Hamm\",\"street\":\"Hofstattgasse 4\",\"postalcode\":\"3400\",\"city\":\"Klosterneuburg\",\"email\":\"office@apire.dance\",\"vatid\":\"ATU76706959\",\"iban\":\"\",\"paypal\":\"\"}}","data":"{\"num\":{\"maxdanceronfloor\":30},\"wsdc\":{\"fee\":{\"paymethod\":\"auto\",\"cc\":{\"type\":\"\",\"owner\":\"\",\"month\":\"01\",\"year\":\"2026\"},\"dd\":{\"owner\":\"\",\"iban\":\"\",\"bic\":\"\"}}},\"invoice\":{\"company\":\"Apire GmbH\",\"firstname\":\"Roland\",\"lastname\":\"Hamm\",\"street\":\"Hofstattgasse 4\",\"postalcode\":\"3400\",\"city\":\"Klosterneuburg\",\"email\":\"office@apire.dance\",\"vatid\":\"ATU76706959\",\"iban\":\"\",\"paypal\":\"\"}}","44":"1970-01-01 00:00:00","dt_preregister_von":"1970-01-01 00:00:00","45":"2027-01-05 23:59:00","dt_preregister_bis":"2027-01-05 23:59:00","46":null,"dt_aktionspreis_von":null,"47":null,"dt_aktionspreis_bis":null,"48":null,"dt_awardresults":null,"49":null,"dt_publish":null,"50":null,"is_judgesschedule_visible":null,"51":null,"is_showschedule":null,"52":null,"is_emcee_awards_visible":null,"53":"0","is_closed":"0","54":null,"is_vaccinatedonly":null,"55":"scheduled","event_status":"scheduled","56":"1","visible":"1","57":"2026-12-06 11:08:22","stamp":"2026-12-06 11:08:22","58":"0","is_marsh_tablet_final":"0","59":null,"has_wall":null,"60":null,"danceapp_register_event_id":null,"61":null,"has_news":null,"country_name":"Austria","country_flag":"//library.goo1.de/flags/AUT.png","city_name":"Wels","date_formatted":"12/31/2026-01/05/2027"},{"0":"477","id":"477","1":"Lisbon Westie Fest 2027","name":"Lisbon Westie Fest 2027","2":null,"festival_id":null,"3":"382","wsdc_event_id":"382","4":"1","event_type":"1","5":"5","calculation_model":"5","6":null,"slug":null,"7":"wsdc","dances":"wsdc","8":"1","is_wsdc":"1","9":"0","is_taf":"0","10":"0","is_bzdc":"0","11":"0","is_bachatacouncil":"0","12":null,"is_country":null,"13":"006758509413b9b5fec8ab2813d0bb38","img_header_md5":"006758509413b9b5fec8ab2813d0bb38","14":null,"facebook_event_id":null,"15":"2027-07-29 00:00:00","dt_event_from":"2027-07-29 00:00:00","16":"2027-08-01 23:59:00","dt_event_to":"2027-08-01 23:59:00","17":null,"city":null,"18":"597","city_wikidata_id":"597","19":"PRT","country":"PRT","20":"Europe/Lisbon","timezone":"Europe/Lisbon","21":"EUR","currency":"EUR","22":"","currency2":"","23":null,"paypal_email":null,"24":null,"paypal_fee_percent":null,"25":null,"stripe_api_private":null,"26":"acct_1TviG5D0yedRHrxR","stripe_connect_account_id":"acct_1TviG5D0yedRHrxR","27":"ed","stripe_connect_whotakesfees":"ed","28":"0","goo1_paypal_enabled":"0","29":null,"num_couples_floor":null,"30":"https://lisbonwestiefest.com/","url_ticket":"https://lisbonwestiefest.com/","31":null,"steprightsolution_sync_url":null,"32":null,"steprightsolution_sync_sleep":null,"33":null,"is_judge_hide_times":null,"34":null,"is_mockjudge_shownfront":null,"35":"0","allow_mockjudge_facebook":"0","36":"1","allow_mockjudge_patreon":"1","37":"1","allow_mockjudging_by_ed":"1","38":"1","allow_mockjudging_by_hj":"1","39":"0","is_mockjudge_free":"0","40":"1","bib2go_enabled":"1","41":null,"bib2go_resbib_start":null,"42":null,"bib2go_resbib_end":null,"43":"{\"wsdc\":{\"fee\":{\"paymethod\":\"self\",\"cc\":{\"month\":\"01\",\"year\":\"2026\",\"type\":\"\",\"owner\":\"\"},\"dd\":{\"owner\":\"\",\"iban\":\"\",\"bic\":\"\"}}},\"invoice\":{\"company\":\"Mar\\u00eda Jes\\u00fas Molina Rodr\\u00edguez\",\"firstname\":\"Mar\\u00eda\",\"lastname\":\"Molina\",\"street\":\"Largo Soeiro Pereira Gomes, 3 , 6 esq\",\"postalcode\":\"2805-031\",\"city\":\"Almada\",\"email\":\"info@eixolifestyle.pt\",\"vatid\":\"294304541\",\"iban\":\"\",\"paypal\":\"\"},\"registration\":{\"ask_instagram_id\":false,\"ask_picture\":false},\"regstatus\":{\"desk_hours\":\"\",\"bib_pickup_until\":null,\"selfprint_bib\":false},\"allowed_wifis\":{\"judges\":[]}}","data":"{\"wsdc\":{\"fee\":{\"paymethod\":\"self\",\"cc\":{\"month\":\"01\",\"year\":\"2026\",\"type\":\"\",\"owner\":\"\"},\"dd\":{\"owner\":\"\",\"iban\":\"\",\"bic\":\"\"}}},\"invoice\":{\"company\":\"Mar\\u00eda Jes\\u00fas Molina Rodr\\u00edguez\",\"firstname\":\"Mar\\u00eda\",\"lastname\":\"Molina\",\"street\":\"Largo Soeiro Pereira Gomes, 3 , 6 esq\",\"postalcode\":\"2805-031\",\"city\":\"Almada\",\"email\":\"info@eixolifestyle.pt\",\"vatid\":\"294304541\",\"iban\":\"\",\"paypal\":\"\"},\"registration\":{\"ask_instagram_id\":false,\"ask_picture\":false},\"regstatus\":{\"desk_hours\":\"\",\"bib_pickup_until\":null,\"selfprint_bib\":false},\"allowed_wifis\":{\"judges\":[]}}","44":"1970-01-01 01:00:00","dt_preregister_von":"1970-01-01 01:00:00","45":"1970-01-01 01:00:00","dt_preregister_bis":"1970-01-01 01:00:00","46":null,"dt_aktionspreis_von":null,"47":null,"dt_aktionspreis_bis":null,"48":null,"dt_awardresults":null,"49":null,"dt_publish":null,"50":"1","is_judgesschedule_visible":"1","51":"1","is_showschedule":"1","52":"1","is_emcee_awards_visible":"1","53":"0","is_closed":"0","54":null,"is_vaccinatedonly":null,"55":"scheduled","event_status":"scheduled","56":"1","visible":"1","57":"2026-12-12 16:35:52","stamp":"2026-12-12 16:35:52","58":"0","is_marsh_tablet_final":"0","59":null,"has_wall":null,"60":null,"danceapp_register_event_id":null,"61":null,"has_news":null,"country_name":"Portugal","country_flag":"//library.goo1.de/flags/PRT.png","city_name":"Lisbon","date_formatted":"07/29 - 08/01/2027"},{"0":"377","id":"377","1":"*** NEW Event","name":"*** NEW Event","2":null,"festival_id":null,"3":null,"wsdc_event_id":null,"4":"1","event_type":"1","5":"5","calculation_model":"5","6":null,"slug":null,"7":"wsdc","dances":"wsdc","8":"1","is_wsdc":"1","9":"0","is_taf":"0","10":"0","is_bzdc":"0","11":"0","is_bachatacouncil":"0","12":null,"is_country":null,"13":null,"img_header_md5":null,"14":null,"facebook_event_id":null,"15":"2030-02-13 00:00:00","dt_event_from":"2030-02-13 00:00:00","16":"2030-02-13 23:59:00","dt_event_to":"2030-02-13 23:59:00","17":null,"city":null,"18":null,"city_wikidata_id":null,"19":"","country":"","20":"","timezone":"","21":"EUR","currency":"EUR","22":"","currency2":"","23":null,"paypal_email":null,"24":null,"paypal_fee_percent":null,"25":null,"stripe_api_private":null,"26":null,"stripe_connect_account_id":null,"27":"customer","stripe_connect_whotakesfees":"customer","28":"0","goo1_paypal_enabled":"0","29":null,"num_couples_floor":null,"30":"","url_ticket":"","31":null,"steprightsolution_sync_url":null,"32":null,"steprightsolution_sync_sleep":null,"33":null,"is_judge_hide_times":null,"34":null,"is_mockjudge_shownfront":null,"35":"0","allow_mockjudge_facebook":"0","36":"1","allow_mockjudge_patreon":"1","37":"1","allow_mockjudging_by_ed":"1","38":"1","allow_mockjudging_by_hj":"1","39":"0","is_mockjudge_free":"0","40":"1","bib2go_enabled":"1","41":null,"bib2go_resbib_start":null,"42":null,"bib2go_resbib_end":null,"43":"[]","data":"[]","44":"1970-01-01 01:00:00","dt_preregister_von":"1970-01-01 01:00:00","45":"1970-01-01 01:00:00","dt_preregister_bis":"1970-01-01 01:00:00","46":null,"dt_aktionspreis_von":null,"47":null,"dt_aktionspreis_bis":null,"48":null,"dt_awardresults":null,"49":null,"dt_publish":null,"50":null,"is_judgesschedule_visible":null,"51":null,"is_showschedule":null,"52":null,"is_emcee_awards_visible":null,"53":"0","is_closed":"0","54":null,"is_vaccinatedonly":null,"55":"scheduled","event_status":"scheduled","56":"1","visible":"1","57":"2026-02-13 12:44:11","stamp":"2026-02-13 12:44:11","58":"0","is_marsh_tablet_final":"0","59":null,"has_wall":null,"60":null,"danceapp_register_event_id":null,"61":null,"has_news":null,"date_formatted":"02/13/2030"}]);
+    // Remove skeleton loader
+    document.getElementById('skeleton-loader')?.remove();
+    // Set initial filter from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const typeParam = urlParams.get('type');
+    if (typeParam) {
+      this.activeFilter = typeParam;
+    }
+  }
+}).mount('#app');
+</script>
+<script type="application/ld+json">[{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Swiss Open WCS 2026","url":"https:\/\/scoring.dance\/enUS\/events\/476","description":"Dance event","startDate":"2026-12-18T00:00:00+01:00","endDate":"2026-12-20T23:59:00+01:00","location":{"@type":"Place","name":"Swiss Open WCS 2026","address":{"@type":"PostalAddress","addressLocality":"Geneva","addressCountry":"Switzerland"}},"image":["https:\/\/scoring.dance\/images\/header\/6609e04988623cb5be9de7ae58c9c752.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"CHF","validFrom":"2026-12-14T10:18:27+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/476"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Swiss Open WCS 2026","url":"https:\/\/scoring.dance\/enUS\/events\/476"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"New Year's Swing Fling 2026","url":"https:\/\/scoring.dance\/enUS\/events\/466","description":"Dance event","startDate":"2026-12-30T00:00:00+01:00","endDate":"2027-01-03T23:59:00+01:00","location":{"@type":"Place","name":"New Year's Swing Fling 2026","address":{"@type":"PostalAddress","addressLocality":"London","addressCountry":"United Kingdom"}},"image":["https:\/\/scoring.dance\/images\/header\/fe4ab69c2769936fe2cf68daddfbdd5d.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"GBP","validFrom":"2026-12-15T10:31:03+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/466"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"New Year's Swing Fling 2026","url":"https:\/\/scoring.dance\/enUS\/events\/466"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"SwingVester 2026\/27 WSDC","url":"https:\/\/scoring.dance\/enUS\/events\/350","description":"Dance event","startDate":"2026-12-31T00:00:00+01:00","endDate":"2027-01-05T23:59:00+01:00","location":{"@type":"Place","name":"SwingVester 2026\/27 WSDC","address":{"@type":"PostalAddress","addressLocality":"Wels","addressCountry":"Austria"}},"image":["https:\/\/scoring.dance\/images\/header\/16fef866437adadc1822f69937ef7da7.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-12-06T11:08:22+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/350"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"SwingVester 2026\/27 WSDC","url":"https:\/\/scoring.dance\/enUS\/events\/350"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Westie Gala 2026\/2027","url":"https:\/\/scoring.dance\/enUS\/events\/475","description":"Dance event","startDate":"2026-12-31T00:00:00+01:00","endDate":"2027-01-04T23:59:00+01:00","location":{"@type":"Place","name":"Westie Gala 2026\/2027","address":{"@type":"PostalAddress","addressLocality":"Stockholm","addressCountry":"Sweden"}},"image":["https:\/\/scoring.dance\/images\/header\/5b8037b2c6a2cadcbdc7163489a9028e.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"SEK","validFrom":"2026-12-16T10:30:36+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/475"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Westie Gala 2026\/2027","url":"https:\/\/scoring.dance\/enUS\/events\/475"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Monterey Swingfest  2027","url":"https:\/\/scoring.dance\/enUS\/events\/421","description":"Dance event","startDate":"2027-01-13T00:00:00+01:00","endDate":"2027-01-18T23:59:00+01:00","location":{"@type":"Place","name":"Monterey Swingfest  2027","address":{"@type":"PostalAddress","addressLocality":"Monterey","addressCountry":"United States of America"}},"image":["https:\/\/scoring.dance\/images\/header\/e0051c27b3b9935018c830fcc122889b.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"USD","validFrom":"2026-06-04T02:20:32+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/421"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Monterey Swingfest  2027","url":"https:\/\/scoring.dance\/enUS\/events\/421"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Cologne Calling 2027","url":"https:\/\/scoring.dance\/enUS\/events\/451","description":"Dance event","startDate":"2027-01-14T00:00:00+01:00","endDate":"2027-01-17T23:59:00+01:00","location":{"@type":"Place","name":"Cologne Calling 2027","address":{"@type":"PostalAddress","addressLocality":"Cologne","addressCountry":"Germany"}},"image":["https:\/\/scoring.dance\/images\/header\/a9329db8009e5d4d8ffe2467a2de0802.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-11-16T10:22:48+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/451"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Cologne Calling 2027","url":"https:\/\/scoring.dance\/enUS\/events\/451"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Arousa Westie Fest 2027","url":"https:\/\/scoring.dance\/enUS\/events\/460","description":"Dance event","startDate":"2027-02-18T00:00:00+01:00","endDate":"2027-02-21T23:59:00+01:00","location":{"@type":"Place","name":"Arousa Westie Fest 2027","address":{"@type":"PostalAddress","addressLocality":"Sanxenxo","addressCountry":"Spain"}},"image":["https:\/\/scoring.dance\/images\/header\/6ad60161dc90ffdb2436b077b340dbfe.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-10-23T18:33:41+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/460"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Arousa Westie Fest 2027","url":"https:\/\/scoring.dance\/enUS\/events\/460"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Prague Alchemy Swing ","url":"https:\/\/scoring.dance\/enUS\/events\/459","description":"Dance event","startDate":"2027-02-19T00:00:00+01:00","endDate":"2027-02-21T23:59:00+01:00","location":{"@type":"Place","name":"Prague Alchemy Swing ","address":{"@type":"PostalAddress","addressLocality":"Prague","addressCountry":"Czech Republic"}},"image":["https:\/\/scoring.dance\/images\/header\/bd0c694ad36bb03c6908fb682f42369b.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-10-21T15:19:54+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/459"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Prague Alchemy Swing ","url":"https:\/\/scoring.dance\/enUS\/events\/459"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Rose City Swing 2027","url":"https:\/\/scoring.dance\/enUS\/events\/442","description":"Dance event","startDate":"2027-02-25T00:00:00+01:00","endDate":"2027-03-01T23:59:00+01:00","location":{"@type":"Place","name":"Rose City Swing 2027","address":{"@type":"PostalAddress","addressLocality":"Portland","addressCountry":"United States of America"}},"image":["https:\/\/scoring.dance\/images\/header\/ffaa60ab6c1c1ba33619ef00fea00e2f.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"USD","validFrom":"2026-09-02T18:07:48+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/442"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Rose City Swing 2027","url":"https:\/\/scoring.dance\/enUS\/events\/442"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Rex: The Great Canadian Ticket Tournament ","url":"https:\/\/scoring.dance\/enUS\/events\/465","description":"Dance event","startDate":"2027-03-13T00:00:00+01:00","endDate":"2027-03-14T23:59:00+01:00","location":{"@type":"Place","name":"Rex: The Great Canadian Ticket Tournament ","address":{"@type":"PostalAddress"}},"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"CAD","validFrom":"2026-11-14T03:32:34+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/465"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Rex: The Great Canadian Ticket Tournament ","url":"https:\/\/scoring.dance\/enUS\/events\/465"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"King Swing 2027","url":"https:\/\/scoring.dance\/enUS\/events\/462","description":"Dance event","startDate":"2027-03-19T00:00:00+01:00","endDate":"2027-03-23T23:59:00+01:00","location":{"@type":"Place","name":"King Swing 2027","address":{"@type":"PostalAddress","addressLocality":"Krak\u00f3w","addressCountry":"Poland"}},"image":["https:\/\/scoring.dance\/images\/header\/2ff12334dd3b9804a5c5ebc7a3d5530b.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-10-23T18:32:32+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/462"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"King Swing 2027","url":"https:\/\/scoring.dance\/enUS\/events\/462"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Easter Swing 2027","url":"https:\/\/scoring.dance\/enUS\/events\/458","description":"Dance event","startDate":"2027-03-25T00:00:00+01:00","endDate":"2027-03-28T23:59:00+02:00","location":{"@type":"Place","name":"Easter Swing 2027","address":{"@type":"PostalAddress","addressLocality":"Bellevue","addressCountry":"United States of America"}},"image":["https:\/\/scoring.dance\/images\/header\/76bfb90b2f914aeb9238c3b208dd2ede.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"USD","validFrom":"2026-10-17T03:23:38+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/458"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Easter Swing 2027","url":"https:\/\/scoring.dance\/enUS\/events\/458"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Asia WCS Open  2027","url":"https:\/\/scoring.dance\/enUS\/events\/430","description":"Dance event","startDate":"2027-04-15T00:00:00+02:00","endDate":"2027-04-18T23:59:00+02:00","location":{"@type":"Place","name":"Asia WCS Open  2027","address":{"@type":"PostalAddress","addressLocality":"Singapore","addressCountry":"Singapore"}},"image":["https:\/\/scoring.dance\/images\/header\/ca862a1a86041ed5b368f65aa57c8e0c.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"USD","validFrom":"2026-11-30T14:22:57+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/430"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Asia WCS Open  2027","url":"https:\/\/scoring.dance\/enUS\/events\/430"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"City Of Angels 2027","url":"https:\/\/scoring.dance\/enUS\/events\/434","description":"Dance event","startDate":"2027-04-29T00:00:00+02:00","endDate":"2027-05-02T23:59:00+02:00","location":{"@type":"Place","name":"City Of Angels 2027","address":{"@type":"PostalAddress"}},"image":["https:\/\/scoring.dance\/images\/header\/3bcdcbf62ec13fc75a4f05b0e8ac2e7d.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"USD","validFrom":"2026-10-15T22:22:24+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/434"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"City Of Angels 2027","url":"https:\/\/scoring.dance\/enUS\/events\/434"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"BeeMAD 2027","url":"https:\/\/scoring.dance\/enUS\/events\/461","description":"Dance event","startDate":"2027-04-29T00:00:00+02:00","endDate":"2027-05-02T23:59:00+02:00","location":{"@type":"Place","name":"BeeMAD 2027","address":{"@type":"PostalAddress","addressLocality":"Madrid","addressCountry":"Spain"}},"image":["https:\/\/scoring.dance\/images\/header\/6ddb3f0da91279850df578cadbf845c5.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-10-23T18:29:45+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/461"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"BeeMAD 2027","url":"https:\/\/scoring.dance\/enUS\/events\/461"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"SOswing Convention 2027","url":"https:\/\/scoring.dance\/enUS\/events\/464","description":"Dance event","startDate":"2027-05-13T00:00:00+02:00","endDate":"2027-05-17T23:59:00+02:00","location":{"@type":"Place","name":"SOswing Convention 2027","address":{"@type":"PostalAddress","addressLocality":"Ashland","addressCountry":"United States of America"}},"image":["https:\/\/scoring.dance\/images\/header\/aa3c7a61b6dd026e400dc1cb9ed99b4b.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"USD","validFrom":"2026-11-07T19:20:03+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/464"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"SOswing Convention 2027","url":"https:\/\/scoring.dance\/enUS\/events\/464"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Nanaimo Dance Fusion 2027","url":"https:\/\/scoring.dance\/enUS\/events\/431","description":"Dance event","startDate":"2027-05-21T00:00:00+02:00","endDate":"2027-05-23T23:59:00+02:00","location":{"@type":"Place","name":"Nanaimo Dance Fusion 2027","address":{"@type":"PostalAddress","addressLocality":"Nanaimo","addressCountry":"Canada"}},"image":["https:\/\/scoring.dance\/images\/header\/4e21409794078a8f7453c9fba24a2052.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"CAD","validFrom":"2026-07-15T19:25:35+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/431"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Nanaimo Dance Fusion 2027","url":"https:\/\/scoring.dance\/enUS\/events\/431"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Revitalise WCS 2027","url":"https:\/\/scoring.dance\/enUS\/events\/432","description":"Dance event","startDate":"2027-07-15T00:00:00+02:00","endDate":"2027-07-18T23:59:00+02:00","location":{"@type":"Place","name":"Revitalise WCS 2027","address":{"@type":"PostalAddress","addressLocality":"Melbourne","addressCountry":"Australia"}},"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"AUD","validFrom":"2026-07-21T13:38:34+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/432"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Revitalise WCS 2027","url":"https:\/\/scoring.dance\/enUS\/events\/432"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Lisbon Westie Fest 2027","url":"https:\/\/scoring.dance\/enUS\/events\/477","description":"Dance event","startDate":"2027-07-29T00:00:00+02:00","endDate":"2027-08-01T23:59:00+02:00","location":{"@type":"Place","name":"Lisbon Westie Fest 2027","address":{"@type":"PostalAddress","addressLocality":"Lisbon","addressCountry":"Portugal"}},"image":["https:\/\/scoring.dance\/images\/header\/006758509413b9b5fec8ab2813d0bb38.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-12-12T16:35:52+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/477"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Lisbon Westie Fest 2027","url":"https:\/\/scoring.dance\/enUS\/events\/477"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"Glow City Swing 2026","url":"https:\/\/scoring.dance\/enUS\/events\/402","description":"Dance event","startDate":"2028-09-18T00:00:00+02:00","endDate":"2028-09-20T23:59:00+02:00","location":{"@type":"Place","name":"Glow City Swing 2026","address":{"@type":"PostalAddress"}},"image":["https:\/\/scoring.dance\/images\/header\/5d5192d328068e1d902e84a6f4db351a.jpg"],"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-06-18T10:30:12+02:00","url":"https:\/\/scoring.dance\/enUS\/events\/402"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"Glow City Swing 2026","url":"https:\/\/scoring.dance\/enUS\/events\/402"}},{"@context":"http:\/\/www.schema.org","@type":"Event","name":"*** NEW Event","url":"https:\/\/scoring.dance\/enUS\/events\/377","description":"Dance event","startDate":"2030-02-13T00:00:00+01:00","endDate":"2030-02-13T23:59:00+01:00","location":{"@type":"Place","name":"*** NEW Event","address":{"@type":"PostalAddress"}},"offers":{"@type":"Offer","availability":"https:\/\/schema.org\/InStock","price":15,"priceCurrency":"EUR","validFrom":"2026-02-13T12:44:11+01:00","url":"https:\/\/scoring.dance\/enUS\/events\/377"},"eventAttendanceMode":"MixedEventAttendanceMode","eventStatus":"EventScheduled","performer":{"@type":"PerformingGroup","name":"Dance Event"},"organizer":{"@type":"Person","name":"*** NEW Event","url":"https:\/\/scoring.dance\/enUS\/events\/377"}}]</script>    </main>
+    <link href="https://cdn.jsdelivr.net/npm/@n8n/chat/dist/style.css" rel="stylesheet" />
+</body>
+</html>

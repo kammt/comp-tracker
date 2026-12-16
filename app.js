@@ -1,7 +1,5 @@
 // All app state lives in one localStorage record so a reload never loses the events.
 const STORAGE_KEY = 'comptracker-state';
-// The tests (see tests/) point both APIs at a mock server; everyone else uses the real ones.
-const API_URL = window.COMPTRACKER_API_URL || 'https://scoring.dance/api/';
 
 const elements = {
   setup: document.querySelector('#setup-view'),
@@ -114,6 +112,26 @@ const elements = {
   bulkReload: document.querySelector('#bulk-reload'),
   bulkReloadLabel: document.querySelector('#bulk-reload-label'),
   bulkSubmit: document.querySelector('#bulk-submit'),
+  settingsView: document.querySelector('#settings-view'),
+  settingsForm: document.querySelector('#settings-form'),
+  sourceChoices: [...document.querySelectorAll('#settings-form input[name="dataSource"]')],
+  apiSettings: document.querySelector('#api-settings'),
+  apiKey: document.querySelector('#api-key'),
+  apiKeyToggle: document.querySelector('#api-key-toggle'),
+  rateLimitRow: document.querySelector('#rate-limit-row'),
+  rateLimitValue: document.querySelector('#rate-limit-value'),
+  testConnection: document.querySelector('#test-connection-button'),
+  testConnectionLabel: document.querySelector('#test-connection-label'),
+  testConnectionResult: document.querySelector('#test-connection-result'),
+  settingsAdvanced: document.querySelector('#settings-advanced'),
+  proxySettings: document.querySelector('#proxy-settings'),
+  proxyAddress: document.querySelector('#proxy-address'),
+  proxyNote: document.querySelector('#proxy-note'),
+  proxyPreset: document.querySelector('#proxy-preset'),
+  apiUrlSettings: document.querySelector('#api-url-settings'),
+  apiUrl: document.querySelector('#api-url'),
+  apiUrlNote: document.querySelector('#api-url-note'),
+  toastRegion: document.querySelector('#toast-region'),
 };
 
 let state = readState();
@@ -232,10 +250,62 @@ function sortOrder() {
   return SORT_ORDERS.includes(prefs.sort) ? prefs.sort : 'added';
 }
 
-// The tab bar has two sets of pages: Home and Favourites before an event is picked,
-// Watch list and All rounds during one.
-const EVENT_TABS = ['dashboard', 'rounds'];
-const HOME_TABS = ['setup', 'favourites'];
+// Where scoring.dance's data comes from (see data-source.js) is a preference too, so a reset
+// doesn't make the user enter their API key again. `prefs.dataSource` is
+// { kind: 'html' | 'api', apiKey, apiUrl, proxy }: the public web pages (through `proxy`, if
+// set) or the JSON API (at `apiUrl`, or RapidAPI's address when that is empty).
+const DATA_SOURCE_KINDS = ['html', 'api'];
+let currentDataSource = null;
+
+function dataSourceSettings(stored = prefs.dataSource) {
+  const settings = stored && typeof stored === 'object' ? stored : {};
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  return {
+    kind: DATA_SOURCE_KINDS.includes(settings.kind) ? settings.kind : 'html',
+    apiKey: text(settings.apiKey),
+    apiUrl: text(settings.apiUrl),
+    proxy: text(settings.proxy),
+  };
+}
+
+function createDataSource(settings = dataSourceSettings()) {
+  if (settings.kind === 'html') {
+    return new HtmlSource({ proxy: settings.proxy });
+  }
+  return new ApiSource({ baseUrl: settings.apiUrl || undefined, key: settings.apiKey });
+}
+
+function dataSource() {
+  currentDataSource ||= createDataSource();
+  return currentDataSource;
+}
+
+// For Settings: saves the changed settings (any of `prefs.dataSource`'s fields) and reads from
+// the new source from the next request on. What the old source got wrong, it got wrong for
+// itself, so the errors kept for the round pages and the competitor list go with it; the data
+// saved with the events is scoring.dance's either way and stays. Requests still under way finish
+// with the old source. Returns the new source.
+function setDataSourceSettings(next = {}) {
+  prefs.dataSource = dataSourceSettings({ ...dataSourceSettings(), ...next });
+  savePrefs();
+  currentDataSource = createDataSource(prefs.dataSource);
+  roundErrors.clear();
+  roundsErrors.clear();
+  rosterError = '';
+  return currentDataSource;
+}
+
+// The API's key and plan problems are the user's to fix, whichever request ran into them, so
+// they are worth naming wherever a failure is summed up.
+function isAccountError(error) {
+  return error?.kind === 'auth' || error?.kind === 'quota';
+}
+
+// The tab bar has two sets of pages: Home, Favourites and Settings before an event is picked,
+// Watch list, All rounds and Settings during one. Settings is in both, so an API key that stops
+// working (or runs out) can be fixed without leaving the event.
+const EVENT_TABS = ['dashboard', 'rounds', 'settings'];
+const HOME_TABS = ['setup', 'favourites', 'settings'];
 
 // Short names for the sort button; the menu itself lists the full names.
 const SORT_LABELS = { added: 'Added', recent: 'Newest', name: 'A–Z', changed: 'Changed', custom: 'Custom' };
@@ -249,7 +319,10 @@ function showView(view, tab = null) {
   elements.resultsView.hidden = view !== 'results';
   elements.roundsView.hidden = view !== 'rounds';
   elements.favouritesView.hidden = view !== 'favourites';
+  elements.settingsView.hidden = view !== 'settings';
   elements.viewTabs.hidden = !tab;
+  // A toast speaks about the page it was shown on.
+  if (currentToast && currentToast.view !== view) dismissToast();
   elements.addButton.hidden = view !== 'dashboard';
   // On phones the tab bar is pinned to the bottom, so the page needs room below its content.
   document.body.classList.toggle('has-tab-bar', Boolean(tab));
@@ -281,26 +354,6 @@ function keepDigitsOnly(event) {
   event.target.value = event.target.value.replace(/\D/g, '');
 }
 
-// scoring.dance serves its data as JSON at /api/<method>.json (the same API it sells on
-// RapidAPI). Errors come back as `err.id` other than 0, often with HTTP 200.
-async function apiGet(method, params) {
-  const response = await fetch(`${API_URL}${method}.json?${new URLSearchParams(params)}`, { cache: 'no-store' });
-  let body;
-  try {
-    body = await response.json();
-  } catch (error) {
-    throw new Error(`scoring.dance returned error code ${response.status}.`);
-  }
-  if (body?.err?.id) {
-    const error = new Error(body.err.msg || `scoring.dance returned error ${body.err.id}.`);
-    error.code = body.err.id;
-    throw error;
-  }
-  if (!response.ok) throw new Error(`scoring.dance returned error code ${response.status}.`);
-  return body.result;
-}
-
-const API_PARTICIPANT_NOT_FOUND = 95;
 const ROLE_NAMES = { L: 'Leader', F: 'Follower' };
 
 // In couple competitions (Strictly, routines) the couple dances under the leader's bib, and the
@@ -328,26 +381,24 @@ function personKey(name) {
   return searchKey(cleanName(name)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-const API_RESULTS_NOT_PUBLISHED = 42;
-
 // Every round of the event, in running order. Round names are "<competition> <round>".
 async function fetchEventRounds(eventId) {
-  const rounds = inRunningOrder((await apiGet('rounds.list', { event: eventId })) || []);
-  return withheldResults(rounds);
+  const rounds = inRunningOrder((await dataSource().rounds(eventId)) || []);
+  return withheldResults(eventId, rounds);
 }
 
 // A round can be marked as published while the event still holds back its results: event 467
 // listed its Strictly rounds so, yet each one's results gave "Event results not published yet".
 // One such round is checked; if the event withholds them, no round counts as published, so
 // their heat lists are shown and read instead. Any other failure leaves the rounds as listed.
-async function withheldResults(rounds) {
+async function withheldResults(eventId, rounds) {
   const first = rounds.find((round) => round.results_published);
   if (!first) return rounds;
   try {
-    await apiGet('round.result', { round: first.id });
+    await dataSource().roundResult(eventId, first.id);
     return rounds;
   } catch (error) {
-    if (error.code !== API_RESULTS_NOT_PUBLISHED) return rounds;
+    if (error.kind !== 'notPublished') return rounds;
     return rounds.map((round) => ({ ...round, results_published: false }));
   }
 }
@@ -378,19 +429,35 @@ async function fetchParticipant(eventId, query, eventRounds, infos = null) {
   if (queryName(query)) return { query, name: queryName(query), competitions: [] };
   let info;
   try {
-    info = await apiGet('participant.info', { event: eventId, bib: query });
+    info = await dataSource().participant(eventId, query);
   } catch (error) {
-    if (error.code === API_PARTICIPANT_NOT_FOUND) throw new Error(`Bib number ${query} does not exist in event ${eventId}.`);
+    if (error.kind === 'notFound') throw new Error(`Bib number ${query} does not exist in event ${eventId}.`);
     throw error;
   }
   infos?.set(String(query), info);
-  const competitions = (info.competitions || []).map((competition) => ({
+  const competitions = inCompetitionOrder((info.competitions || []).map((competition) => ({
     title: competition.name,
     role: ROLE_NAMES[competition.role] || competition.role || '',
     partner: competition.partner_name || '',
     rounds: competitionRounds(competition, eventRounds),
-  }));
+  })), eventRounds);
   return { query, name: info.name || query, competitions };
+}
+
+// A person's competitions in the event's running order. The sources list them in different
+// orders (the website gave event 474's bib 83 Novice before Newcomer, the API the other way
+// round), so the card doesn't depend on which one it came from. Competitions the round list
+// doesn't name keep their place among themselves, after the others.
+function inCompetitionOrder(competitions, eventRounds) {
+  const order = new Map();
+  eventRounds.forEach((round, index) => {
+    const { competition } = roundCompetition(cleanName(round.name));
+    if (!order.has(competition)) order.set(competition, index);
+  });
+  const position = (competition) => order.get(cleanName(competition.title)) ?? Infinity;
+  return competitions.map((competition, index) => ({ competition, index }))
+    .sort((a, b) => position(a.competition) - position(b.competition) || a.index - b.index)
+    .map(({ competition }) => competition);
 }
 
 // A participant only lists the rounds they made it into, so the competition's other rounds come
@@ -431,8 +498,8 @@ function ordinal(number) {
 // A list can come without judges: event 474's History Jack&Jill prelim judged only its
 // leaders, and listed its followers with no judges, scores or state. Such a list is
 // `unscored`, and so is each of its rows, rather than a field of no-callbacks.
-async function fetchRoundResults(roundId) {
-  const round = await apiGet('round.result', { round: roundId });
+async function fetchRoundResults(eventId, roundId) {
+  const round = await dataSource().roundResult(eventId, roundId);
   const kind = round.is_final ? 'final' : 'callback';
   const lists = round.lists || [];
   const roleLabels = kind === 'callback' && lists.length === 2 ? ['Leaders', 'Followers'] : [];
@@ -472,13 +539,18 @@ async function fetchRoundResults(roundId) {
 // bib this is. Their row is the leader's row with that name, or else (as results may spell it
 // differently) the leader's row, unless `shared`: a leader who dances twice has a row per
 // partner, and a row with someone else is their other couple's result.
-function findPersonResult(page, bib, follower = '', shared = false) {
+// `name`: the person's own name, for rows that name their partner without a bib (a source
+// without partner bibs, see DataSource.capabilities). Only a single such row counts, and only
+// when no row has their bib.
+function findPersonResult(page, bib, follower = '', shared = false, name = '') {
   const asFollower = Boolean(follower);
+  const nameKey = personKey(name);
   for (const table of page.tables) {
     const rows = table.rows.filter((candidate) => candidate.bib === bib || candidate.partnerBib === bib);
+    const byName = asFollower || rows.length || !nameKey ? [] : table.rows.filter((candidate) => !candidate.partnerBib && candidate.partnerName && personKey(candidate.partnerName) === nameKey);
     const row = asFollower
       ? rows.find((candidate) => candidate.bib === bib && personKey(candidate.partnerName) === personKey(follower)) || (!shared && rows.find((candidate) => candidate.bib === bib))
-      : rows[0];
+      : rows[0] || (byName.length === 1 ? byName[0] : null);
     if (!row) continue;
     return {
       kind: page.kind,
@@ -494,8 +566,6 @@ function findPersonResult(page, bib, follower = '', shared = false) {
   return { notFound: true };
 }
 
-const API_LIST_NOT_PUBLIC = 87;
-
 function cleanName(name) {
   return String(name || '').replace(/\s+/g, ' ').trim();
 }
@@ -503,13 +573,14 @@ function cleanName(name) {
 // Heat lists of a round that has not published results yet. In couple competitions
 // (Strictly, routines) the couple dances under the leader's bib, so followers have none and
 // list position pairs them up. In Jack&Jill rounds the two lists are independent.
-async function fetchMarshalList(roundId) {
+// An empty list counts as one that is not public: either way there is nothing to read yet.
+async function fetchMarshalList(eventId, roundId) {
   let list;
-  const notListed = (message) => Object.assign(new Error(message), { notListed: true });
+  const notListed = (message) => dataSourceError('notListed', message);
   try {
-    list = await apiGet('round.marshlist', { round: roundId });
+    list = await dataSource().heatList(eventId, roundId);
   } catch (error) {
-    if (error.code === API_LIST_NOT_PUBLIC) throw notListed('The heat lists for this round are not public yet.');
+    if (error.kind === 'notListed') throw notListed('The heat lists for this round are not public yet.');
     throw error;
   }
   const person = (entry) => ({
@@ -541,7 +612,7 @@ function slimRound(round) {
 
 // One request returns every public event (a few hundred), newest first.
 function fetchEvents() {
-  return apiGet('events.list', { limit: 1000 }).then((events) => events || []);
+  return dataSource().events().then((events) => events || []);
 }
 
 async function fetchEvent(eventId) {
@@ -576,13 +647,13 @@ async function fetchLiveEvents() {
 }
 
 // Fetches each published round the watched people danced in once, however many of them were in it.
-async function fetchResultPages(eventRounds, participants, fetched = new Map()) {
+async function fetchResultPages(eventId, eventRounds, participants, fetched = new Map()) {
   const pages = new Map(fetched);
   const published = new Set(eventRounds.filter((round) => round.results_published).map((round) => String(round.id)));
   const roundIds = [...new Set(participants.flatMap((participant) => participant.competitions.flatMap((competition) => competition.rounds
     .filter((round) => round.status === 'in' && published.has(round.id))
     .map((round) => round.id))))].filter((id) => !pages.has(id));
-  const settled = await Promise.allSettled(roundIds.map(fetchRoundResults));
+  const settled = await Promise.allSettled(roundIds.map((id) => fetchRoundResults(eventId, id)));
   settled.forEach((item, index) => { if (item.status === 'fulfilled') pages.set(roundIds[index], item.value); });
   return { pages, failed: settled.filter((item) => item.status === 'rejected').length };
 }
@@ -600,7 +671,9 @@ function couplesFromHeats(list) {
 }
 
 // Couple results are one list whose rows pair a bib with a partner who has none; Jack&Jill
-// prelims have two lists and Jack&Jill finals give both partners a bib.
+// prelims have two lists and Jack&Jill finals give both partners a bib. A source that leaves
+// partner bibs out (see DataSource.capabilities) makes a Jack&Jill final look like couples, so
+// fetchCoupleLists checks that verdict against the round's heat list.
 function couplesFromResults(page) {
   const rows = page.tables.flatMap((table) => table.rows);
   // Published results are final, so a list without any partners (a solo format) is settled too.
@@ -616,7 +689,7 @@ function couplesFromResults(page) {
 // (its couples then come from the cache, if any), the cache to keep (by round), and the results
 // pages and heat list requests it made. A round's kind never changes and published results are final,
 // so only couple heat lists are read again later.
-async function fetchCoupleLists(eventRounds, cache) {
+async function fetchCoupleLists(eventId, eventRounds, cache) {
   const competitionRoundLists = new Map();
   eventRounds.forEach((round) => {
     if (!(Number(round.heats) > 0 || round.results_published)) return;
@@ -627,6 +700,15 @@ async function fetchCoupleLists(eventRounds, cache) {
   const nextCache = {};
   const pages = new Map();
   const heatLists = new Map();
+  // Kept as the request, so one that failed isn't made again this refresh.
+  const readHeatList = (id) => {
+    if (!heatLists.has(id)) {
+      const request = fetchMarshalList(eventId, id);
+      request.catch(() => {});
+      heatLists.set(id, request);
+    }
+    return heatLists.get(id);
+  };
   const readRound = async (round) => {
     const id = String(round.id);
     const cached = cache?.[id];
@@ -637,15 +719,17 @@ async function fetchCoupleLists(eventRounds, cache) {
     try {
       let entry;
       if (round.results_published) {
-        const page = await fetchRoundResults(id);
+        const page = await fetchRoundResults(eventId, id);
         pages.set(id, page);
         entry = couplesFromResults(page);
+        // Without partner bibs only the heat list can tell couples from a Jack&Jill final: its
+        // followers have bibs of their own. Without one, the round stays unknown until next time.
+        if (entry?.kind === 'couples' && !dataSource().capabilities.partnerBibs) {
+          const fromHeats = await readHeatList(id).then(couplesFromHeats, () => null);
+          entry = fromHeats?.kind === 'solo' ? fromHeats : fromHeats ? entry : null;
+        }
       } else {
-        // Kept as the request, so one that failed isn't made again this refresh.
-        const request = fetchMarshalList(id);
-        heatLists.set(id, request);
-        request.catch(() => {});
-        entry = couplesFromHeats(await request);
+        entry = couplesFromHeats(await readHeatList(id));
       }
       if (entry) nextCache[id] = entry;
       else if (cached) nextCache[id] = cached;
@@ -653,7 +737,7 @@ async function fetchCoupleLists(eventRounds, cache) {
     } catch (error) {
       if (cached) nextCache[id] = cached;
       // A list that is not public (yet, or any more) is no failure; the couples known stay.
-      if (error.notListed) return cached || null;
+      if (error.kind === 'notListed') return cached || null;
       return { ...(cached || {}), failed: true };
     }
   };
@@ -698,7 +782,7 @@ async function followerRounds(rounds, couple, eventRounds, read, previous = []) 
       const heat = heatIn(await read('list', round.id));
       return heat ? { ...round, heat: `heat${heat.number}` } : { ...round, status: 'out', heat: '' };
     } catch (error) {
-      if (!error.notListed) failed = true;
+      if (error.kind !== 'notListed') failed = true;
       return before ? { ...round, status: before.status, heat: before.heat } : { ...round, heat: oneHeat(round) };
     }
   }));
@@ -722,24 +806,16 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
       : []));
   });
   const leaderBibs = [...new Set(wanted.flat().map(({ couple }) => couple.bib))].filter((bib) => !infos.has(bib));
-  const settled = await Promise.allSettled(leaderBibs.map((bib) => apiGet('participant.info', { event: eventId, bib })));
+  const settled = await Promise.allSettled(leaderBibs.map((bib) => dataSource().participant(eventId, bib)));
   const leaders = new Map([...infos, ...leaderBibs.map((bib, index) => [bib, settled[index].status === 'fulfilled' ? settled[index].value : null])]);
   const failed = settled.some((item) => item.status === 'rejected') || [...(lists?.values() || [])].some((entry) => entry.failed);
-  // Couple competitions follow the event's running order, so a refresh that keeps an old
-  // entry for one of them doesn't reorder (and so "change") the card.
-  const order = new Map();
-  eventRounds.forEach((round, index) => {
-    const { competition } = roundCompetition(cleanName(round.name));
-    if (!order.has(competition)) order.set(competition, index);
-  });
-  const position = (competition) => order.get(competition.title) ?? Infinity;
   // Rounds read for followers whose leader dances twice, shared between followers.
   const reads = new Map([...heatLists].map(([id, request]) => [`list:${id}`, request]));
   const read = (kind, id) => {
     const readKey = `${kind}:${id}`;
     if (!reads.has(readKey)) {
-      reads.set(readKey, kind === 'list' ? fetchMarshalList(id)
-        : pages.has(id) ? Promise.resolve(pages.get(id)) : fetchRoundResults(id).then((page) => pages.set(id, page).get(id)));
+      reads.set(readKey, kind === 'list' ? fetchMarshalList(eventId, id)
+        : pages.has(id) ? Promise.resolve(pages.get(id)) : fetchRoundResults(eventId, id).then((page) => pages.set(id, page).get(id)));
     }
     return reads.get(readKey);
   };
@@ -766,9 +842,11 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
       };
     }))).filter(Boolean);
     const kept = previous.filter((competition) => (!lists || lists.get(competition.title)?.failed) && !found.some((item) => item.title === competition.title));
-    const couples = [...kept, ...found].sort((a, b) => position(a) - position(b));
+    const couples = [...kept, ...found];
     const own = participant.competitions.map((competition) => withoutDrawnPartner(competition, lists, before));
-    return { ...participant, competitions: [...own, ...couples] };
+    // All of them follow the event's running order, so a refresh that keeps an old entry for a
+    // couple competition doesn't reorder (and so "change") the card.
+    return { ...participant, competitions: inCompetitionOrder([...own, ...couples], eventRounds) };
   }));
   return { participants: enriched, failed: failed || roundsFailed };
 }
@@ -787,24 +865,43 @@ function withoutDrawnPartner(competition, lists, before) {
 
 const ROSTER_SEARCH_LIMIT = 100;
 
+// Everyone a round's heat list (round.marshlist, as the source gives it) names, with or without a bib.
+function heatListEntries(list) {
+  return Object.values(list?.heats || {}).flatMap((heat) => ['leader', 'follower'].flatMap((role) => heat?.[role] || []));
+}
+
+function hasBib(person) {
+  return person?.bib !== null && person?.bib !== undefined && String(person.bib).trim() !== '';
+}
+
 // People watched by name who have since got a bib (say, they entered a Jack&Jill), as a Map of
 // name entry → bib. The search only knows people with a bib, ignores accents and case and
 // matches part of a name, so it is given the name's longest word and the full names are
-// compared here. A name that two people with a bib share stays a name entry.
-async function findNewBibs(eventId, queries) {
+// compared here. A source without a search offers the people in the event's heat lists instead
+// (`eventRounds`, the round list or a promise of it, says which rounds have them); a new entrant
+// is in one as soon as their round's lists are out. A name that two people with a bib share
+// stays a name entry.
+async function findNewBibs(eventId, queries, eventRounds = null) {
   const named = queries.filter(queryName);
-  const settled = await Promise.allSettled(named.map((query) => {
-    const words = cleanName(queryName(query)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    const longest = words.reduce((best, word) => (word.length > best.length ? word : best), '');
-    return apiGet('participant.search', { event: eventId, q: longest, limit: ROSTER_SEARCH_LIMIT });
-  }));
+  if (!named.length) return new Map();
+  let candidates;
+  if (dataSource().capabilities.search) {
+    const settled = await Promise.allSettled(named.map((query) => {
+      const words = cleanName(queryName(query)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      const longest = words.reduce((best, word) => (word.length > best.length ? word : best), '');
+      return dataSource().search(eventId, longest, ROSTER_SEARCH_LIMIT);
+    }));
+    candidates = settled.map((item) => (item.status === 'fulfilled' ? item.value?.results || [] : []));
+  } else {
+    const listed = ((await eventRounds) || []).filter((round) => Number(round.heats) > 0);
+    const lists = await Promise.allSettled(listed.map((round) => dataSource().heatList(eventId, round.id)));
+    const people = lists.flatMap((item) => (item.status === 'fulfilled' ? heatListEntries(item.value) : []));
+    candidates = named.map(() => people);
+  }
   const found = new Map();
-  settled.forEach((item, index) => {
-    if (item.status !== 'fulfilled') return;
+  candidates.forEach((people, index) => {
     const key = personKey(queryName(named[index]));
-    const bibs = new Set((item.value?.results || [])
-      .filter((person) => person.bib !== null && person.bib !== undefined && String(person.bib) !== '' && personKey(person.name) === key)
-      .map((person) => String(person.bib)));
+    const bibs = new Set(people.filter((person) => hasBib(person) && personKey(person.name) === key).map((person) => String(person.bib).trim()));
     if (bibs.size === 1) found.set(named[index], [...bibs][0]);
   });
   return found;
@@ -837,12 +934,14 @@ function renameWatched(current, from, to) {
 // Builds the list of everyone competing, for searching by name. The API has no "list all"
 // call: its participant search matches everyone with `q=%` but returns at most 100 people,
 // so the start list of every round is read as well. The search still covers people whose
-// start lists are not public yet.
+// start lists are not public yet. A source without a search (see DataSource.capabilities)
+// has the start lists alone, so before any is public it knows no one.
 async function fetchRoster(eventId) {
   const rounds = await fetchEventRounds(eventId);
+  const searchable = dataSource().capabilities.search;
   const [search, ...lists] = await Promise.allSettled([
-    apiGet('participant.search', { event: eventId, q: '%', limit: ROSTER_SEARCH_LIMIT }),
-    ...rounds.map((round) => apiGet('round.marshlist', { round: round.id })),
+    searchable ? dataSource().search(eventId, '%', ROSTER_SEARCH_LIMIT) : Promise.resolve(null),
+    ...rounds.map((round) => dataSource().heatList(eventId, round.id)),
   ]);
   const people = new Map();
   const add = (bib, name) => {
@@ -852,11 +951,10 @@ async function fetchRoster(eventId) {
   };
   // Followers in couple competitions have no bib there; those with none anywhere are added by name.
   const withoutBib = [];
-  lists.filter((item) => item.status === 'fulfilled').forEach((item) => Object.values(item.value?.heats || {})
-    .forEach((heat) => ['leader', 'follower'].forEach((role) => (heat?.[role] || []).forEach((person) => {
-      if (person.bib === null || person.bib === undefined || person.bib === '') withoutBib.push(person.name);
-      else add(person.bib, person.name);
-    }))));
+  lists.filter((item) => item.status === 'fulfilled').forEach((item) => heatListEntries(item.value).forEach((person) => {
+    if (hasBib(person)) add(person.bib, person.name);
+    else withoutBib.push(person.name);
+  }));
   const searchResults = search.status === 'fulfilled' ? search.value?.results || [] : [];
   searchResults.forEach((person) => add(person.bib, person.name));
   const known = new Set([...people.values()].map(personKey));
@@ -864,12 +962,17 @@ async function fetchRoster(eventId) {
   withoutBib.map(cleanName).filter((name) => name && !known.has(personKey(name))).forEach((name) => { if (!nameOnly.has(personKey(name))) nameOnly.set(personKey(name), name); });
   const listsLoaded = lists.some((item) => item.status === 'fulfilled');
   if (!listsLoaded && search.status === 'rejected') throw search.reason;
+  // Without a search, lists that failed (rather than not being public yet) are worth an error.
+  const listsFailed = lists.find((item) => item.status === 'rejected' && item.reason?.kind !== 'notListed');
+  if (!listsLoaded && !searchable && listsFailed) throw listsFailed.reason;
   return {
     eventId: String(eventId),
     fetchedAt: new Date().toISOString(),
     people: [...[...people].map(([bib, name]) => ({ bib, name })), ...[...nameOnly.values()].map((name) => ({ bib: '', name }))].sort((a, b) => a.name.localeCompare(b.name)),
-    // Without any public start list only the search's first 100 people are known.
-    partial: !listsLoaded && searchResults.length >= ROSTER_SEARCH_LIMIT,
+    // Without any public start list only the search's first 100 people are known, or no one
+    // without a search (`searched: false`).
+    partial: !listsLoaded && (!searchable || searchResults.length >= ROSTER_SEARCH_LIMIT),
+    ...(searchable ? {} : { searched: false }),
   };
 }
 
@@ -882,7 +985,7 @@ function attachResults(participant, pages, previous) {
       rounds: competition.rounds.map((round) => {
         const previousResult = previousCompetition?.rounds?.find((item) => item.name === round.name)?.result || null;
         const page = round.status === 'in' && round.id ? pages?.get(round.id) : null;
-        const result = page ? findPersonResult(page, competition.coupleBib || participant.query, competition.coupleBib ? competition.coupleFollower || participant.name : '', Boolean(competition.coupleShared)) : previousResult;
+        const result = page ? findPersonResult(page, competition.coupleBib || participant.query, competition.coupleBib ? competition.coupleFollower || participant.name : '', Boolean(competition.coupleShared), participant.name) : previousResult;
         // The leader made this round, but with their other partner.
         if (competition.coupleBib && page && result.notFound) return { ...round, status: 'out', heat: '', result: null };
         return { ...round, result };
@@ -894,10 +997,12 @@ function attachResults(participant, pages, previous) {
 
 function sameParticipant(previous, next) {
   // Round IDs are bookkeeping only; leaving them out keeps older cached data from looking changed.
+  // So is the competitions' order, which changed once when they were put in running order.
+  const byTitle = (a, b) => `${a.title}|${a.coupleBib || ''}`.localeCompare(`${b.title}|${b.coupleBib || ''}`);
   const comparable = (participant) => JSON.stringify({
     query: participant.query,
     name: participant.name,
-    competitions: (participant.competitions || []).map((competition) => ({
+    competitions: [...(participant.competitions || [])].sort(byTitle).map((competition) => ({
       ...competition,
       rounds: competition.rounds.map(({ id, ...round }) => ({ ...round, result: round.result || null })),
     })),
@@ -952,7 +1057,7 @@ async function runRefresh() {
   const switched = [];
   if (current.watchList.some(queryName)) {
     setStatus('Checking for new bibs…');
-    const found = await Promise.all(events.map((event) => findNewBibs(event.eventId, keysOf(event, current.watchList).map(keyQuery))
+    const found = await Promise.all(events.map((event) => findNewBibs(event.eventId, keysOf(event, current.watchList).map(keyQuery), roundsRequests.get(event.eventId))
       .catch(() => new Map())
       .then((newBibs) => [event, newBibs])));
     if (state !== current) {
@@ -994,9 +1099,11 @@ async function runRefresh() {
     let failed = 0;
     let resultsFailed = false;
     let couplesFailed = false;
+    let accountError = null;
     const results = outcomes.flatMap((outcome) => {
       const { event, queries, settled, loadedByQuery, resultPages, previousResults } = outcome;
       failed += settled.filter((item) => item.status === 'rejected').length;
+      accountError ||= settled.find((item) => item.status === 'rejected' && isAccountError(item.reason))?.reason || null;
       resultsFailed = resultsFailed || outcome.resultsFailed;
       couplesFailed = couplesFailed || outcome.couplesFailed;
       event.resultsAvailable = outcome.resultsAvailable;
@@ -1030,7 +1137,8 @@ async function runRefresh() {
     if (couplesFailed) resultsNote += ' Some couple competitions (Strictly, routines) could not be checked for followers; what was found before is shown.';
     if (switched.length) resultsNote += ` ${switched.join(', ')}.`;
     if (failed || resultsFailed || couplesFailed) {
-      setStatus(failed ? `${failed} ${failed === 1 ? 'person' : 'people'} could not be refreshed. Cached data is shown where available.${resultsNote}` : resultsNote.trim(), 'error');
+      const why = accountError ? ` ${accountError.message}` : '';
+      setStatus(failed ? `${failed} ${failed === 1 ? 'person' : 'people'} could not be refreshed.${why} Cached data is shown where available.${resultsNote}` : resultsNote.trim(), 'error');
     } else {
       setStatus([updatedText(), ...switched].join(' · '));
     }
@@ -1060,7 +1168,7 @@ async function refreshEvent(event, queries, roundsRequest, previous) {
     let couples = null;
     try {
       // An empty round list (a glitch, as the people loaded do have rounds) would drop every couple competition.
-      couples = eventRounds?.length ? await fetchCoupleLists(eventRounds, event.coupleLists) : null;
+      couples = eventRounds?.length ? await fetchCoupleLists(eventId, eventRounds, event.coupleLists) : null;
     } catch (error) {
       couplesFailed = true;
     }
@@ -1080,7 +1188,7 @@ async function refreshEvent(event, queries, roundsRequest, previous) {
   if (resultsAvailable && eventRounds && loaded.length) {
     setStatus('Loading results…');
     try {
-      const fetched = await fetchResultPages(eventRounds, loaded, couplePages);
+      const fetched = await fetchResultPages(eventId, eventRounds, loaded, couplePages);
       resultPages = fetched.pages;
       resultsFailed = fetched.failed > 0;
     } catch (error) {
@@ -1478,10 +1586,10 @@ async function addBib(bib) {
   setBibLookupBusy(true);
   const lookups = await Promise.all(current.events.map(async (event) => {
     try {
-      const info = await apiGet('participant.info', { event: event.eventId, bib });
+      const info = await dataSource().participant(event.eventId, bib);
       return { event, name: cleanName(info?.name) || `Bib ${bib}` };
     } catch (error) {
-      return error.code === API_PARTICIPANT_NOT_FOUND ? null : { event, error };
+      return error.kind === 'notFound' ? null : { event, error };
     }
   }));
   if (lookup !== bibLookup) return;
@@ -1529,6 +1637,16 @@ function openChooseEventDialog(bib, found, failed = []) {
   elements.chooseEventDialog.showModal();
 }
 
+// What competitor lists loaded before any start list was public leave out: past the search's
+// first 100 people, or everyone for a source without a search (fetchRoster).
+function partialRosterText(events, many, included, nobody) {
+  const partial = events.filter((event) => event.roster.partial);
+  if (!partial.length) return '';
+  const where = many ? ` at ${partial.map(eventTitleOf).join(' and ')}` : '';
+  const what = partial.every((event) => event.roster.searched === false) ? nobody : `only the first ${ROSTER_SEARCH_LIMIT} registered people ${included}`;
+  return ` No start lists are public yet${where}, so ${what}.`;
+}
+
 function loadedRosters() {
   return (state?.events || []).filter((event) => event.roster);
 }
@@ -1547,10 +1665,14 @@ function renderRosterStatus() {
     const count = loaded.reduce((sum, event) => sum + event.roster.people.length, 0);
     const oldest = loaded.map((event) => event.roster.fetchedAt).sort()[0];
     copy = `${count} competitor${count === 1 ? '' : 's'}${events.length > 1 ? ` at ${loaded.length === 1 ? eventTitleOf(loaded[0]) : `${loaded.length} events`}` : ''} · loaded ${formatTime(oldest)}`;
-    const partial = loaded.filter((event) => event.roster.partial);
-    if (partial.length) copy += ` No start lists are public yet${events.length > 1 ? ` at ${partial.map(eventTitleOf).join(' and ')}` : ''}, so only the first ${ROSTER_SEARCH_LIMIT} registered people are included.`;
+    copy += partialRosterText(loaded, events.length > 1, 'are included', 'no one is listed until they are');
+    // A list read without a search has only the start lists that are out, which can be some of them.
+    if (loaded.some((event) => event.roster.searched === false && !event.roster.partial)) copy += ' Someone missing? They show up once their start lists are out.';
     if (missing.length) copy += ` Reload to add ${missing.map(eventTitleOf).join(' and ')}.`;
-  } else copy = `Load everyone's name and bib from scoring.dance to search by name${events.length > 1 ? ' at all your events' : ''}.`;
+  } else {
+    copy = `Load everyone's name and bib from scoring.dance to search by name${events.length > 1 ? ' at all your events' : ''}.`;
+    if (!dataSource().capabilities.search) copy += ' People show up once their start lists are out.';
+  }
   elements.rosterCopy.textContent = rosterError ? `${rosterError} ${loaded.length ? 'The list loaded earlier is still used.' : ''}`.trim() : copy;
   elements.rosterCopy.classList.toggle('is-error', Boolean(rosterError));
   renderFavouritesBanner();
@@ -1714,7 +1836,8 @@ async function loadLiveEvents() {
       ? events.map((event) => renderLiveEvent(event, adding && Boolean(eventOf(event.id)))).join('')
       : '<p class="live-events-note">No events have lists open right now.</p>';
   } catch (error) {
-    markup = '<p class="live-events-note">Could not load current events from scoring.dance. You can still enter an event ID below.</p>';
+    // An event ID gets nowhere either while the API turns the key away.
+    markup = `<p class="live-events-note">Could not load current events from scoring.dance. ${isAccountError(error) ? escapeHtml(error.message) : 'You can still enter an event ID below.'}</p>`;
   }
   if (request === liveEventsRequest) elements.liveEvents.innerHTML = markup;
 }
@@ -1781,6 +1904,7 @@ function openSetup(adding = false) {
     : elements.eventPreviewCopy.dataset.defaultText || elements.eventPreviewCopy.textContent;
   setStatus('', 'info', elements.setupStatus);
   loadLiveEvents();
+  if (!adding) offerApiKeyToast();
 }
 elements.eventPreviewCopy.dataset.defaultText = elements.eventPreviewCopy.textContent;
 elements.setupBack.addEventListener('click', () => goBack());
@@ -2134,7 +2258,7 @@ function loadRoundDetail(roundId, force = false) {
   if (!force && cached?.kind === kind) return;
   const current = state;
   roundErrors.delete(roundId);
-  const request = (kind === 'results' ? fetchRoundResults(roundId) : fetchMarshalList(roundId))
+  const request = (kind === 'results' ? fetchRoundResults(event.eventId, roundId) : fetchMarshalList(event.eventId, roundId))
     .then((data) => {
       if (state !== current) return;
       event.roundCache = { ...(event.roundCache || {}), [roundId]: { kind, fetchedAt: new Date().toISOString(), data } };
@@ -2379,13 +2503,15 @@ function route() {
   const params = new URLSearchParams(query);
   if (!state) {
     if (page === 'favourites') openFavouritesView();
+    else if (page === 'settings') openSettingsView();
     else if (elements.setup.hidden || elements.setup.classList.contains('is-adding')) openSetup();
   }
   else if (page === 'add-event') openSetup(true);
+  else if (page === 'settings') openSettingsView();
   else if (page === 'results') openResultsView(params);
   else if (page === 'rounds') openRoundsView(params);
   else {
-    // Favourites belong to the home screen; during an event its address opens the watch list.
+    // Favourites belongs to the home screen; during an event its address opens the watch list.
     if (page) history.replaceState(null, '', `${location.pathname}${location.search}`);
     openDashboard();
   }
@@ -2441,7 +2567,7 @@ elements.roundsContent.addEventListener('click', (event) => {
   }
 });
 function selectViewTab(name) {
-  const hashes = { rounds: '#rounds', favourites: '#favourites' };
+  const hashes = { rounds: '#rounds', favourites: '#favourites', settings: '#settings' };
   history.replaceState(null, '', hashes[name] || `${location.pathname}${location.search}`);
   route();
   window.scrollTo(0, 0);
@@ -2948,8 +3074,7 @@ function renderBulkDialog() {
   if (!mine.length) copy = `${favouritesText} ${foundDancers.size === 1 ? 'competes' : 'compete'} at ${where}.`;
   else copy = total ? `You and ${favouritesText} compete at ${where}.` : `You compete at ${where}.`;
   copy += ` Competitor list${rosters.length > 1 ? 's' : ''} loaded ${formatTime(oldest)}.`;
-  const partial = rosters.filter((event) => event.roster.partial);
-  if (partial.length) copy += ` No start lists are public yet${many ? ` at ${partial.map(eventTitleOf).join(' and ')}` : ''}, so only the first ${ROSTER_SEARCH_LIMIT} registered people were checked.`;
+  copy += partialRosterText(rosters, many, 'were checked', 'no one could be checked');
   const missingRosters = state.events.filter((event) => !event.roster);
   if (missingRosters.length) copy += ` ${missingRosters.map(eventTitleOf).join(' and ')} not checked yet: reload the competitor list.`;
   if (rosterError) copy = `${rosterError} ${copy}`;
@@ -2999,6 +3124,230 @@ elements.bulkForm.addEventListener('submit', (event) => {
   elements.bulkDialog.close();
   addManyToWatchList(queries);
 });
+
+// ---- Settings: where scoring.dance's data comes from ----
+// A change redoes nothing by itself: whatever loads next (the next refresh, a round opened, Home's
+// "Happening now") reads from the new source. What the watch list shows until then is
+// scoring.dance's data either way.
+
+const ALLORIGINS_PROXY = 'https://api.allorigins.win/raw?url=';
+// Counts connection tests, so one that finishes after the settings changed shows nothing.
+let connectionTest = 0;
+
+function openSettingsView() {
+  showView('settings', 'settings');
+  // Whoever found Settings on their own needs no toast pointing at it.
+  markApiKeyToastShown();
+  fillSettingsForm();
+}
+
+// Puts the saved settings in the fields. Only on opening the page: afterwards the fields are the
+// truth, including an address that is still being corrected and so isn't saved.
+function fillSettingsForm() {
+  const settings = dataSourceSettings();
+  elements.sourceChoices.forEach((input) => { input.checked = input.value === settings.kind; });
+  elements.apiKey.value = settings.apiKey;
+  elements.proxyAddress.value = settings.proxy;
+  elements.apiUrl.value = settings.apiUrl;
+  [elements.proxyAddress, elements.apiUrl].forEach((input) => setFieldError(input, ''));
+  resetConnectionTest();
+  renderSettings();
+}
+
+// Shows what belongs to the chosen source, and the API plan's allowance once an answer gave it.
+function renderSettings() {
+  const api = dataSourceSettings().kind === 'api';
+  elements.apiSettings.hidden = !api;
+  elements.proxySettings.hidden = api;
+  elements.apiUrlSettings.hidden = !api;
+  const rateLimit = api ? dataSource().rateLimit : null;
+  const count = (value) => Number(value).toLocaleString();
+  elements.rateLimitRow.hidden = rateLimit?.remaining === null || rateLimit?.remaining === undefined;
+  elements.rateLimitValue.textContent = elements.rateLimitRow.hidden ? ''
+    : rateLimit.limit === null ? count(rateLimit.remaining) : `${count(rateLimit.remaining)} of ${count(rateLimit.limit)}`;
+}
+
+// Anything a browser can fetch from starts with http(s); the rest is left to the connection test.
+function addressError(value) {
+  if (!value) return '';
+  try {
+    if (['https:', 'http:'].includes(new URL(value).protocol)) return '';
+  } catch (error) {
+    // Not an address at all.
+  }
+  return 'Enter an address that starts with https:// or http://.';
+}
+
+// The field's note says what is wrong while it is, and its usual help otherwise.
+function setFieldError(input, message) {
+  const note = document.getElementById(input.getAttribute('aria-describedby'));
+  note.dataset.defaultText ||= note.textContent;
+  note.textContent = message || note.dataset.defaultText;
+  note.classList.toggle('is-error', Boolean(message));
+  input.toggleAttribute('aria-invalid', Boolean(message));
+}
+
+// Each field's input, by ID, and the setting it holds.
+const SETTINGS_FIELDS = new Map([['api-key', 'apiKey'], ['proxy-address', 'proxy'], ['api-url', 'apiUrl']]);
+
+// Saves one field if it changed and holds up. Returns false for an address that doesn't.
+function saveSettingsField(input) {
+  const field = SETTINGS_FIELDS.get(input.id);
+  const value = input.value.trim();
+  const error = field === 'apiKey' ? '' : addressError(value);
+  if (field !== 'apiKey') setFieldError(input, error);
+  if (error) return false;
+  if (value !== dataSourceSettings()[field]) applyDataSource({ [field]: value });
+  return true;
+}
+
+function applyDataSource(next) {
+  setDataSourceSettings(next);
+  resetConnectionTest();
+  renderSettings();
+}
+
+function resetConnectionTest() {
+  connectionTest += 1;
+  elements.testConnection.disabled = false;
+  elements.testConnection.classList.remove('is-loading');
+  elements.testConnectionLabel.textContent = 'Test connection';
+  elements.testConnectionResult.hidden = true;
+  elements.testConnectionResult.textContent = '';
+}
+
+// The source's messages are written for the other pages and point to Settings, which is here.
+function connectionErrorText(error) {
+  if (error?.kind === 'auth' && !dataSourceSettings().apiKey) return 'Enter your API key first.';
+  const message = String(error?.message || '').replace(/\s*(Check it|Add your API key) in Settings\.$/, '');
+  return `Could not connect. ${message || 'Something went wrong.'}`.trim();
+}
+
+async function runConnectionTest() {
+  // A field still being typed in counts, as if the user had left it first.
+  const api = dataSourceSettings().kind === 'api';
+  const fields = api ? [elements.apiKey, elements.apiUrl] : [elements.proxyAddress];
+  const invalid = fields.find((input) => !saveSettingsField(input));
+  if (invalid) {
+    elements.settingsAdvanced.open = true;
+    invalid.focus();
+    return;
+  }
+  resetConnectionTest();
+  const test = connectionTest;
+  elements.testConnection.disabled = true;
+  elements.testConnection.classList.add('is-loading');
+  elements.testConnectionLabel.textContent = 'Testing…';
+  let text;
+  let kind = 'ok';
+  try {
+    const events = (await dataSource().events()) || [];
+    text = `Connected — ${events.length.toLocaleString()} event${events.length === 1 ? '' : 's'}`;
+  } catch (error) {
+    text = connectionErrorText(error);
+    kind = 'error';
+  }
+  if (test !== connectionTest) return;
+  resetConnectionTest();
+  elements.testConnectionResult.textContent = text;
+  elements.testConnectionResult.dataset.kind = kind;
+  elements.testConnectionResult.hidden = false;
+  renderSettings();
+}
+
+elements.settingsForm.addEventListener('change', (event) => {
+  const input = event.target;
+  if (input.name === 'dataSource') applyDataSource({ kind: input.value });
+  else if (SETTINGS_FIELDS.has(input.id)) saveSettingsField(input);
+});
+// Enter in a field saves it and puts the keyboard away. A form with several fields and no submit
+// button doesn't submit on Enter, so the key is caught here.
+elements.settingsForm.addEventListener('keydown', (event) => {
+  const input = event.target;
+  if (event.key !== 'Enter' || !SETTINGS_FIELDS.has(input.id)) return;
+  event.preventDefault();
+  if (saveSettingsField(input)) input.blur();
+});
+elements.settingsForm.addEventListener('submit', (event) => event.preventDefault());
+elements.apiKeyToggle.addEventListener('click', () => {
+  const show = elements.apiKey.type === 'password';
+  elements.apiKey.type = show ? 'text' : 'password';
+  elements.apiKeyToggle.setAttribute('aria-pressed', String(show));
+  elements.apiKeyToggle.setAttribute('aria-label', show ? 'Hide key' : 'Show key');
+});
+elements.proxyPreset.addEventListener('click', () => {
+  elements.proxyAddress.value = ALLORIGINS_PROXY;
+  saveSettingsField(elements.proxyAddress);
+});
+elements.testConnection.addEventListener('click', runConnectionTest);
+
+// ---- Toasts: a short note floating above the tab bar, with an optional action ----
+
+let currentToast = null;
+
+// Shows `message` until it is dismissed, its action is taken, or the page it was shown on
+// (`view`, as given to showView) is left. `action`: { label, run }. One toast at a time.
+function showToast({ message, action = null, view = null }) {
+  dismissToast();
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  const text = document.createElement('p');
+  text.className = 'toast-message';
+  text.textContent = message;
+  toast.append(text);
+  if (action) {
+    const button = document.createElement('button');
+    button.className = 'toast-action';
+    button.type = 'button';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      dismissToast();
+      action.run();
+    });
+    toast.append(button);
+  }
+  const close = document.createElement('button');
+  close.className = 'toast-close';
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Dismiss');
+  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  close.addEventListener('click', dismissToast);
+  toast.append(close);
+  elements.toastRegion.append(toast);
+  currentToast = { element: toast, view };
+}
+
+function dismissToast() {
+  if (!currentToast) return;
+  const { element } = currentToast;
+  currentToast = null;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    element.remove();
+    return;
+  }
+  element.classList.add('is-leaving');
+  element.addEventListener('animationend', () => element.remove(), { once: true });
+  setTimeout(() => element.remove(), 400);
+}
+
+function markApiKeyToastShown() {
+  if (prefs.apiKeyToastShown) return;
+  prefs.apiKeyToastShown = true;
+  savePrefs();
+}
+
+// Once ever, on Home: the website is read unless the user says otherwise, and an API key does
+// more. Not for anyone who chose the API already. It counts as shown the moment it shows, so it
+// never comes back, dismissed or not.
+function offerApiKeyToast() {
+  if (prefs.apiKeyToastShown || dataSourceSettings().kind === 'api') return;
+  markApiKeyToastShown();
+  showToast({
+    message: "Reading scoring.dance's website. Have an API key?",
+    action: { label: 'Settings', run: () => selectViewTab('settings') },
+    view: 'setup',
+  });
+}
 
 // ---- Pull to refresh ----
 // A browser's own pull-to-refresh reloads the page, which only shows the cached results.

@@ -22,6 +22,12 @@ export default defineConfig({
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
+  // The suite runs once per way the app can read scoring.dance (`source` in tests/app.spec.js).
+  // The other specs test one source each or the real site, so they run once, in the first.
+  projects: [
+    { name: 'api', use: { source: 'api' } },
+    { name: 'html', use: { source: 'html' }, testMatch: 'app.spec.js' },
+  ],
   webServer: {
     command: 'node tests/mock-server.mjs',
     url: `http://localhost:${PORT}/index.html`,

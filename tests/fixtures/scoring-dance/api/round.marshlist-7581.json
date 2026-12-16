@@ -1,0 +1,315 @@
+{
+ "result": {
+  "id": 7581,
+  "name": "History Jack&Jill prelim",
+  "cut": {
+   "yes": "8",
+   "alt": "2"
+  },
+  "status": {
+   "id": 99,
+   "text": "finished"
+  },
+  "num_heats": 2,
+  "tablet": {
+   "enabled": false
+  },
+  "heats": {
+   "1": {
+    "leader": [
+     {
+      "pid": "95189",
+      "bib": "11",
+      "name": "Nicolas Woelke",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95347",
+      "bib": "26",
+      "name": "Philipp Winking",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95350",
+      "bib": "29",
+      "name": "Marc Kröll",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95407",
+      "bib": "32",
+      "name": "René Strücker",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95243",
+      "bib": "42",
+      "name": "Valentin Vogel",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95422",
+      "bib": "48",
+      "name": "Bartłomiej Gawart",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95427",
+      "bib": "53",
+      "name": "Raphael Krauthann",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95429",
+      "bib": "55",
+      "name": "Tyler Jones",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95433",
+      "bib": "59",
+      "name": "Zsolt Csajági",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95238",
+      "bib": "69",
+      "name": "James Bartlett",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "follower": [
+     {
+      "pid": "95192",
+      "bib": "13",
+      "name": "Margaux Koffke",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95341",
+      "bib": "20",
+      "name": "Anne-Riina Hurskainen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95346",
+      "bib": "25",
+      "name": "Tina Schiefer",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95348",
+      "bib": "27",
+      "name": "Svenja Mansdotter",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95406",
+      "bib": "31",
+      "name": "Joanna Strücker",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95415",
+      "bib": "39",
+      "name": "Caroline Selle",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95424",
+      "bib": "50",
+      "name": "Caroline Gilberg",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95425",
+      "bib": "51",
+      "name": "Tamara Van der Reep",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95431",
+      "bib": "57",
+      "name": "Leonie Schwan",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95264",
+      "bib": "111",
+      "name": "Lea Hörner",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "heat": 1
+   },
+   "2": {
+    "leader": [
+     {
+      "pid": "95179",
+      "bib": "10",
+      "name": "Jerome Speck",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95206",
+      "bib": "15",
+      "name": "Lucas Melmer-Wolf",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95409",
+      "bib": "34",
+      "name": "Pavel Katunin",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95417",
+      "bib": "43",
+      "name": "Michael Kuss",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95419",
+      "bib": "45",
+      "name": "Nina Winkler",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95420",
+      "bib": "46",
+      "name": "Tobias Lück",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95423",
+      "bib": "49",
+      "name": "Alexander Pershin",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95432",
+      "bib": "58",
+      "name": "Redouane Elghazi",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95439",
+      "bib": "64",
+      "name": "Ole Arne Jakobsen Steen",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "follower": [
+     {
+      "pid": "95175",
+      "bib": "9",
+      "name": "Hanna Junk",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95340",
+      "bib": "19",
+      "name": "Matleena Haapalainen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95342",
+      "bib": "21",
+      "name": "Terhi Vuovirta",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95421",
+      "bib": "47",
+      "name": "Rita Hansl",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95434",
+      "bib": "60",
+      "name": "Gabriella Lakó",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95435",
+      "bib": "61",
+      "name": "Janine Schlaak",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95436",
+      "bib": "62",
+      "name": "Heini Sanez",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95440",
+      "bib": "65",
+      "name": "Fiona Langer",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95442",
+      "bib": "67",
+      "name": "Stefanie Tschom",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "heat": 2
+   }
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.00868988037109375,
+ "timestamp": {
+  "unix": 1797436163.210707,
+  "iso8601": "2026-12-16T15:49:23+00:00"
+ },
+ "request": {
+  "round": "7581",
+  "_namespace": "round",
+  "_method": "marshlist",
+  "_format": "json"
+ }
+}

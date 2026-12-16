@@ -1,0 +1,182 @@
+{
+ "result": {
+  "id": 7573,
+  "name": "Novice Jack&Jill final",
+  "cut": {
+   "yes": null,
+   "alt": null
+  },
+  "status": {
+   "id": 99,
+   "text": "finished"
+  },
+  "num_heats": 1,
+  "tablet": {
+   "enabled": false
+  },
+  "heats": {
+   "1": {
+    "leader": [
+     {
+      "pid": "95189",
+      "bib": "11",
+      "name": "Nicolas Woelke",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95269",
+      "bib": "17",
+      "name": "Michaela Diasova",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95422",
+      "bib": "48",
+      "name": "Bartłomiej Gawart",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95424",
+      "bib": "50",
+      "name": "Caroline Gilberg",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95435",
+      "bib": "61",
+      "name": "Janine Schlaak",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95458",
+      "bib": "75",
+      "name": "Michael Neugebauer",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95491",
+      "bib": "84",
+      "name": "Katharina Schmidt",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95586",
+      "bib": "121",
+      "name": "Marie Klein",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95614",
+      "bib": "148",
+      "name": "Pavan Powani",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95616",
+      "bib": "150",
+      "name": "Patrick Scheungrab",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "follower": [
+     {
+      "pid": "95199",
+      "bib": "14",
+      "name": "Meryem Karalioglu",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95206",
+      "bib": "15",
+      "name": "Lucas Melmer-Wolf",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95428",
+      "bib": "54",
+      "name": "Mel Krauthann",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95432",
+      "bib": "58",
+      "name": "Redouane Elghazi",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95455",
+      "bib": "73",
+      "name": "Marei Roos",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95510",
+      "bib": "90",
+      "name": "Tatjana Berstecher",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95574",
+      "bib": "108",
+      "name": "Léonie Sygo",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95578",
+      "bib": "112",
+      "name": "Katharina Uhl",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95604",
+      "bib": "139",
+      "name": "Damaris Holmes",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "95619",
+      "bib": "153",
+      "name": "Franziska Schumann",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "heat": 1
+   }
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.004904985427856445,
+ "timestamp": {
+  "unix": 1797435765.639802,
+  "iso8601": "2026-12-16T15:42:45+00:00"
+ },
+ "request": {
+  "round": "7573",
+  "_namespace": "round",
+  "_method": "marshlist",
+  "_format": "json"
+ }
+}

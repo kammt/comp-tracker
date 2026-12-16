@@ -1,0 +1,162 @@
+{
+ "result": {
+  "event": {
+   "id": "450",
+   "name": "Augsburg Westie Station 2026"
+  },
+  "is_classicjnj": false,
+  "is_jnj": false,
+  "is_strictly": true,
+  "is_team": false,
+  "is_final": true,
+  "round": {
+   "type": "final"
+  },
+  "comp_type": 2,
+  "name": "Strictly Battle final",
+  "lists": [
+   {
+    "rows": [
+     {
+      "dancer": {
+       "bib": "138",
+       "fullname": "Jonas Werner",
+       "wsdc": {
+        "id": "22731"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Anna Lena Schuhmacher"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "142",
+       "fullname": "Timo Kurzendorfer",
+       "wsdc": {
+        "id": "20841"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Lotte Meier"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "174",
+       "fullname": "Raphael Krauthann",
+       "wsdc": {
+        "id": "17823"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Clara Deiters"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "215",
+       "fullname": "Florian Hamm",
+       "wsdc": {
+        "id": "18932"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Kajaaa Wieruckaaa"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "220",
+       "fullname": "Erik Petersen",
+       "wsdc": {
+        "id": "21207"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Szidónia Tófalvi"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "241",
+       "fullname": "Joscha Brick",
+       "wsdc": {
+        "id": "20300"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Michelle Braun"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "258",
+       "fullname": "Florian Hintermaier",
+       "wsdc": {
+        "id": "19456"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Tobias Heinlein"
+      },
+      "total": 0,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "281",
+       "fullname": "Alicia Speckmann",
+       "wsdc": {
+        "id": "18221"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Helene Mickle"
+      },
+      "total": 0,
+      "scratched": false
+     }
+    ]
+   }
+  ],
+  "timestamp": {
+   "string": "2026-10-23 23:46:15"
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.00415492057800293,
+ "timestamp": {
+  "unix": 1797351893.166845,
+  "iso8601": "2026-12-15T16:24:53+00:00"
+ },
+ "request": {
+  "round": "7004",
+  "_namespace": "round",
+  "_method": "result",
+  "_format": "json"
+ }
+}

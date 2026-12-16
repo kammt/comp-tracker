@@ -540,3 +540,76 @@ html { touch-action: manipulation; }
 .live-event:disabled .live-event-name { color: var(--muted); }
 .live-event-tag { flex: none; color: var(--mint-strong); font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .add-form-note { margin: 10px 0 0; color: var(--danger-ink); }
+
+/* ---- Settings: grouped rows, as in the phone's own Settings ---- */
+#settings-view .navbar { margin-bottom: 12px; }
+.settings { max-width: 560px; }
+.settings .list-section-title label { margin: 0; font: inherit; }
+/* The API key's title starts its own block, but follows the data source group like any section. */
+#api-settings > .list-section-title:first-child { margin-top: 20px; }
+.settings-group { background: var(--group); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+.settings-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin: 0; padding: 10px 14px; color: var(--ink); background: transparent; border: 0; font-size: .95rem; font-weight: 400; line-height: 1.35; text-align: left; }
+.settings-row + .settings-row { border-top: 1px solid var(--hair); }
+/* A choice is the whole row; its radio stays for keyboards and screen readers, a check mark shows it. */
+.settings-choice { cursor: pointer; }
+.settings-choice input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
+.settings-choice:active, .settings-action:active { background: var(--row-active); }
+.settings-choice:has(input:focus-visible), .settings-action:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: -2px; }
+.settings-row-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.settings-row-title { font-weight: 700; }
+.settings-row-detail { color: var(--muted); font-size: .8rem; }
+.settings-check { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--mint-strong); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.settings-choice:has(input:checked) .settings-check { visibility: visible; }
+/* Text fields fill their row; the caret and a faint tint show which one has focus. */
+.settings-field { padding: 0 4px 0 14px; cursor: text; }
+.settings-field:focus-within { background: var(--row-active); }
+.settings-field input { flex: 1; min-width: 0; padding: 13px 0; background: transparent; border: 0; border-radius: 0; }
+.settings-field input:focus { box-shadow: none; }
+.settings-labelled { flex-direction: column; align-items: stretch; gap: 0; padding: 9px 14px 0; }
+.settings-field-label { color: var(--muted); font-size: .74rem; font-weight: 600; }
+.settings-labelled input { padding: 2px 0 10px; }
+.settings-reveal { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 50%; }
+.settings-reveal svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.settings-reveal .reveal-slash { display: none; }
+.settings-reveal[aria-pressed="true"] { color: var(--mint-strong); }
+.settings-reveal[aria-pressed="true"] .reveal-slash { display: inline; }
+.settings-reveal:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: -2px; }
+.settings-value { justify-content: space-between; }
+.settings-value span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.settings-action { color: var(--mint-strong); font-weight: 600; }
+.settings-action:disabled { color: var(--muted); cursor: wait; }
+.settings-action.is-loading { gap: 9px; }
+.settings-action.is-loading::before { flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; content: ''; animation: spin .8s linear infinite; }
+.settings-test { margin-top: 24px; }
+.settings .list-section-note a { color: var(--mint-strong); font-weight: 600; }
+.settings .list-section-note.is-error, .settings-result[data-kind="error"] { color: var(--danger-ink); }
+.settings-result[data-kind="ok"] { color: var(--in-ink); font-weight: 600; }
+/* Advanced folds away under a section title with a chevron. */
+.settings-advanced { margin-top: 10px; }
+.settings-advanced summary { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 6px 0; cursor: pointer; list-style: none; }
+.settings-advanced summary::-webkit-details-marker { display: none; }
+.settings-advanced summary::after { width: 6px; height: 6px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; content: ''; transform: rotate(45deg); transition: transform .2s; }
+.settings-advanced[open] summary::after { margin-top: 2px; transform: rotate(-135deg); }
+.settings-advanced summary:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .settings-advanced summary::after { transition: none; } }
+
+/* ---- Toast: a glass capsule floating above the tab bar (showToast in app.js) ---- */
+.toast-region { position: fixed; z-index: 11; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); left: 0; display: grid; justify-items: center; padding: 0 var(--gutter); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 6px; width: min(100%, 400px); padding: 6px 6px 6px 16px; color: var(--ink); background: linear-gradient(var(--glass-sheen), transparent 55%), var(--glass); border-radius: 24px; box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-rim), 0 0 0 .5px var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); pointer-events: auto; animation: toast-in .5s var(--spring) both; }
+.toast.is-leaving { animation: toast-out .2s ease-in both; }
+.toast-message { flex: 1; min-width: 0; margin: 0; padding: 4px 0; font-size: .86rem; font-weight: 600; line-height: 1.35; }
+.toast-action { flex: none; padding: 8px 14px; color: var(--on-accent); background: var(--mint); border: 0; border-radius: 999px; font-size: .86rem; font-weight: 700; transition: transform .25s var(--spring); }
+.toast-action:active { transform: scale(.95); }
+.toast-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 50%; }
+.toast-close:active { background: var(--glass-press); }
+.toast-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.toast-action:focus-visible, .toast-close:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: 2px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(10px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast.is-leaving { animation: none; } .toast-action { transition: none; } }
+/* On phones the tab bar floats at the bottom (about 62px tall), so the toast floats just above it. */
+@media (max-width: 639px) {
+  body.has-tab-bar .toast-region { bottom: calc(max(10px, calc(env(safe-area-inset-bottom) - 8px)) + 72px); }
+  /* The end of the page can still scroll out from under it. */
+  body.has-tab-bar:has(.toast) .app-shell { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+}

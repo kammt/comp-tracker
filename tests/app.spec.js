@@ -1,22 +1,84 @@
 // End-to-end tests: the real app in Chromium, talking to tests/mock-server.mjs.
 import { test as base, expect } from '@playwright/test';
 
+// The data source settings (prefs.dataSource in the app) each `source` option runs the suite
+// with, given this test's mock address.
+const SOURCES = {
+  // The JSON API, at the mock's address as a custom endpoint.
+  api: (mockUrl) => ({ kind: 'api', apiUrl: `${mockUrl}/api/` }),
+  // scoring.dance's web pages, which the page fixture points at the mock's (site/) with
+  // COMPTRACKER_SITE_URL.
+  html: () => ({ kind: 'html' }),
+};
+
+// Saves data source settings before the app starts, on every page load, keeping the other
+// preferences the app saved. A later call overrides an earlier one.
+function useDataSource(page, settings, apiUrl = null) {
+  return page.addInitScript(({ settings, apiUrl }) => {
+    if (apiUrl) window.COMPTRACKER_API_URL = apiUrl;
+    let prefs;
+    try {
+      prefs = JSON.parse(localStorage.getItem('comptracker-prefs')) || {};
+    } catch (error) {
+      prefs = {};
+    }
+    localStorage.setItem('comptracker-prefs', JSON.stringify({ ...prefs, dataSource: settings }));
+  }, { settings, apiUrl });
+}
+
+// The website source keeps the pages it read in the last few seconds (SITE_PAGE_MEMO_MS in
+// html-source.js), so a refresh right after another asks for nothing. This lets the time pass.
+function forgetRecentPages(page) {
+  return page.evaluate(() => {
+    if (typeof currentDataSource !== 'undefined') currentDataSource?.pages?.clear();
+  }).catch(() => {});
+}
+
+// What a request to the mock's scoring.dance asks for, the same way for either source: the
+// API method with its parameters ("round.result.json?event=393&round=201") or the page under
+// the event ("wall/202.html", "wall?q=1"). null for any other request.
+function scoringDanceRequest(request) {
+  const url = new URL(request.url());
+  const api = url.pathname.match(/\/api\/([^/]+)$/);
+  if (api) return api[1] + url.search;
+  const site = url.pathname.match(/\/site\/enUS\/events\/\d+\/(.*)$/);
+  return site ? site[1] + url.search : null;
+}
+
 // Each test talks to its own copy of the mock data (see mock-server.mjs).
 const test = base.extend({
+  // Which way the app reads scoring.dance in this run (a key of SOURCES); set per project in
+  // playwright.config.js.
+  source: ['api', { option: true }],
+  // The one-time toast on Home (offerApiKeyToast in app.js) would float over the page in every
+  // test that reads the website, so it counts as seen unless a test asks for it.
+  apiKeyToast: [false, { option: true }],
   mockUrl: async ({}, use, testInfo) => {
     await use(`/mock/${testInfo.testId}-${testInfo.retry}`);
   },
-  page: async ({ page, mockUrl }, use) => {
-    await page.addInitScript((base) => {
-      window.COMPTRACKER_API_URL = `${base}/api/`;
+  page: async ({ page, mockUrl, source, apiKeyToast, baseURL }, use) => {
+    // The website's address is set in every run, so a test that switches to the Website in
+    // Settings reads the mock's pages too, never scoring.dance's.
+    await page.addInitScript(({ base, site }) => {
       window.COMPTRACKER_SWINGPOINTS_URL = `${base}/graphql`;
-    }, mockUrl);
+      window.COMPTRACKER_SITE_URL = site;
+    }, { base: mockUrl, site: `${baseURL}${mockUrl}/site/` });
+    await useDataSource(page, SOURCES[source](mockUrl));
+    if (!apiKeyToast) {
+      await page.addInitScript(() => {
+        const prefs = JSON.parse(localStorage.getItem('comptracker-prefs') || '{}');
+        localStorage.setItem('comptracker-prefs', JSON.stringify({ ...prefs, apiKeyToastShown: true }));
+      });
+    }
     await use(page);
   },
   // Changes what this test's mock APIs return from now on (see INITIAL_STATE in mock-server.mjs).
-  setMock: async ({ request, mockUrl }, use) => {
+  // A change stands for one that comes some time later, so the website source forgets the
+  // pages it just read (see forgetRecentPages).
+  setMock: async ({ request, mockUrl, page }, use) => {
     await use(async (changes) => {
       expect((await request.post(`${mockUrl}/state`, { data: changes })).ok()).toBe(true);
+      await forgetRecentPages(page);
     });
   },
 });
@@ -47,14 +109,16 @@ async function refresh(page) {
   await expect(page.locator('#refresh-button')).toBeEnabled();
 }
 
-test('looks up an event by its ID', async ({ page }) => {
+test('looks up an event by its ID', async ({ page, source }) => {
   await page.goto('/');
   // Only the events running right now are offered under "Happening now".
   await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
 
   await page.locator('#event-id').fill('999');
   await page.getByRole('button', { name: 'Find event' }).click();
-  await expect(page.locator('#setup-status')).toHaveText('Could not find that event. No event found for that ID.');
+  // The website's 404 for the event says which one it is; the API only has no rounds for it.
+  const notFound = { api: 'No event found for that ID.', html: 'scoring.dance has no event 999.' }[source];
+  await expect(page.locator('#setup-status')).toHaveText(`Could not find that event. ${notFound}`);
 
   await page.locator('#event-id').fill('393');
   await page.getByRole('button', { name: 'Find event' }).click();
@@ -475,7 +539,7 @@ test('keeps a follower out of the rounds only their leader\'s other couple made'
   await expect(competition(results, 'Strictly Novice').locator('.placement')).toHaveCount(0);
 });
 
-test('keeps what it knew of a follower whose leader dances twice when a list can\'t be read', async ({ page, setMock }) => {
+test('keeps what it knew of a follower whose leader dances twice when a list can\'t be read', async ({ page, setMock, source }) => {
   await setMock({ charlesTwiceInPrelim: true, resultsReleased: true });
   await openEvent(page);
   await addByName(page, 'hedy');
@@ -488,14 +552,20 @@ test('keeps what it knew of a follower whose leader dances twice when a list can
   await refresh(page);
 
   const requests = [];
-  page.on('request', (request) => { if (request.url().includes('/api/')) requests.push(new URL(request.url()).pathname.split('/').pop() + new URL(request.url()).search); });
+  page.on('request', (request) => requests.push(scoringDanceRequest(request)));
   await setMock({ strictlyFinalBroken: true });
   await refresh(page);
   await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
   await expect(card_).not.toHaveClass(/is-changed/);
   await expect(page.locator('#status-banner')).toContainText('could not be checked');
-  expect(requests.filter((request) => request === 'round.marshlist.json?round=202')).toHaveLength(1);
-  expect(requests.filter((request) => request === 'round.result.json?round=201')).toHaveLength(1);
+  if (source === 'api') {
+    expect(requests.filter((request) => request === 'round.marshlist.json?round=202')).toHaveLength(1);
+    expect(requests.filter((request) => request === 'round.result.json?round=201')).toHaveLength(1);
+  } else {
+    // The website source keeps results once read, so the prelim's aren't read again at all.
+    expect(requests.filter((request) => request === 'wall/202.html')).toHaveLength(1);
+    expect(requests.filter((request) => request === 'results/201.html')).toHaveLength(0);
+  }
 });
 
 test('finds a couple that first dances in a later round', async ({ page, setMock }) => {
@@ -512,17 +582,25 @@ test('finds a couple that first dances in a later round', async ({ page, setMock
   await expect(lise.locator('.comp-progress')).toHaveText('final1st of 3');
 });
 
-test('stays gentle on scoring.dance when refreshing', async ({ page }) => {
+test('stays gentle on scoring.dance when refreshing', async ({ page, source }) => {
   await openEvent(page);
   await addByBib(page, '1');
   await expect(card(page, 'Ada Lovelace')).toBeVisible();
   await refresh(page);
   const requests = [];
-  page.on('request', (request) => { if (request.url().includes('/api/')) requests.push(new URL(request.url()).pathname.split('/').pop()); });
+  page.on('request', (request) => requests.push(scoringDanceRequest(request)));
+  await forgetRecentPages(page);
   await refresh(page);
   // The Jack&Jill prelim is known to be a Jack&Jill, so it isn't read again. The Strictly's
   // heat list is (its couples may still change), as is the Routines list, still private.
-  expect(requests.sort()).toEqual(['participant.info.json', 'round.marshlist.json', 'round.marshlist.json', 'rounds.list.json']);
+  if (source === 'api') {
+    expect(requests.filter(Boolean).map((request) => request.split('?')[0]).sort()).toEqual(['participant.info.json', 'round.marshlist.json', 'round.marshlist.json', 'rounds.list.json']);
+  } else {
+    // The website has no round list with heat counts: the round list is the wall, which comes
+    // with the participant info (the competitor card) and the heat lists of the rounds whose heats
+    // aren't out yet, to see whether they are. The Routines list, still private, is one of them.
+    expect(requests.filter(Boolean).sort()).toEqual(['wall', 'wall/102.html', 'wall/201.html', 'wall/202.html', 'wall/301.html', 'wall?q=1']);
+  }
 });
 
 test('finds a couple competition added during the event', async ({ page, setMock }) => {
@@ -782,12 +860,14 @@ test('keeps a watch list saved before several events could be tracked', async ({
   expect(saved.customOrder).toEqual(['393/name:Hedy Lamarr', '393/1']);
 });
 
-test('asks before adding a bib that one event could not be checked for', async ({ page, setMock }) => {
+test('asks before adding a bib that one event could not be checked for', async ({ page, setMock, source }) => {
   await openEvent(page);
   await addWinterEvent(page);
   await setMock({ winterInfoBroken: true });
   await addByBib(page, '2');
-  await expect(page.locator('#choose-event-copy')).toHaveText('Bib 2 is Grace Hopper at Mock Swing Open 2026. Could not check Mock Winter Swing 2026: Internal error Add them anyway?');
+  // The API names its error; the website's error page only has its HTTP status.
+  const error = { api: 'Internal error', html: 'scoring.dance returned error code 500.' }[source];
+  await expect(page.locator('#choose-event-copy')).toHaveText(`Bib 2 is Grace Hopper at Mock Swing Open 2026. Could not check Mock Winter Swing 2026: ${error} Add them anyway?`);
   await expect(page.locator('#results .participant')).toHaveCount(0);
   await page.locator('#choose-event-list .suggestion', { hasText: 'Grace Hopper' }).click();
   await expect(card(page, 'Grace Hopper').locator('.participant-event')).toHaveText('Mock Swing Open 2026');
@@ -844,7 +924,9 @@ test('opens a round once when its event\'s round list can\'t be loaded', async (
   await expect(prelim).toBeVisible();
 
   let roundLists = 0;
-  page.on('request', (request) => { if (request.url().includes('rounds.list')) roundLists += 1; });
+  // The website's round list is the wall (the plain one, not a competitor card).
+  page.on('request', (request) => { if (/^(rounds\.list\.json\b|wall$)/.test(scoringDanceRequest(request) || '')) roundLists += 1; });
+  await forgetRecentPages(page);
   await prelim.click();
   await expect(page.locator('#rounds-status')).toContainText('Could not load the rounds of Mock Winter Swing 2026.');
   await page.waitForTimeout(500);
@@ -854,4 +936,259 @@ test('opens a round once when its event\'s round list can\'t be loaded', async (
   await setMock({ winterRoundsBroken: false });
   await page.locator('#rounds-refresh-button').click();
   await expect(page.locator('#rounds-content .lineup-person.is-watched')).toHaveText(/Margaret Hamilton/);
+});
+
+// ---- The paid API on RapidAPI ----
+// window.COMPTRACKER_API_URL stands in for RapidAPI's address: the API source uses it when
+// no address of its own is set, and expects a key there as it would on RapidAPI.
+
+const API_KEY = 'mock-rapidapi-key';
+
+test('sends the API key to RapidAPI and notes the plan\'s request limit', async ({ page, mockUrl, setMock }) => {
+  await setMock({ rapidApiKey: API_KEY });
+  await useDataSource(page, { kind: 'api', apiKey: API_KEY, apiUrl: '' }, `${mockUrl}/api/`);
+  const request = page.waitForRequest((item) => item.url().includes('/api/events.list.json'));
+  // The mock's gateway turns away any request without the key and the API's host.
+  await openEvent(page);
+  expect(await (await request).allHeaders()).toMatchObject({ 'x-rapidapi-key': API_KEY, 'x-rapidapi-host': 'scoring-dance.p.rapidapi.com' });
+  await addByBib(page, '1');
+  await expect(card(page, 'Ada Lovelace').locator('.competition-title')).toHaveText('Novice Jack&Jill');
+  const rateLimit = await page.evaluate(() => dataSource().rateLimit);
+  expect(rateLimit.limit).toBe(500);
+  expect(rateLimit.remaining).toBeLessThan(500);
+});
+
+test('asks for an API key before calling RapidAPI without one', async ({ page, mockUrl }) => {
+  await useDataSource(page, { kind: 'api', apiKey: '', apiUrl: '' }, `${mockUrl}/api/`);
+  const requests = [];
+  page.on('request', (request) => { if (request.url().includes('/api/')) requests.push(request.url()); });
+  await page.goto('/');
+  await expect(page.locator('#live-events-list')).toHaveText('Could not load current events from scoring.dance. Add your API key in Settings.');
+  await page.locator('#event-id').fill('393');
+  await page.getByRole('button', { name: 'Find event' }).click();
+  await expect(page.locator('#setup-status')).toHaveText('Could not find that event. Add your API key in Settings.');
+  expect(requests).toEqual([]);
+});
+
+test('says so when RapidAPI does not accept the API key', async ({ page, mockUrl, setMock }) => {
+  await setMock({ rapidApiKey: API_KEY });
+  await useDataSource(page, { kind: 'api', apiKey: 'someone-elses-key', apiUrl: '' }, `${mockUrl}/api/`);
+  await page.goto('/');
+  // The gateway's own 403 ({ message }, no `err`) is about the key, not the event's results.
+  await expect(page.locator('#live-events-list')).toHaveText('Could not load current events from scoring.dance. scoring.dance API key not accepted. Check it in Settings.');
+  await page.locator('#event-id').fill('393');
+  await page.getByRole('button', { name: 'Find event' }).click();
+  await expect(page.locator('#setup-status')).toHaveText('Could not find that event. scoring.dance API key not accepted. Check it in Settings.');
+});
+
+test('says so when the API plan\'s request limit is used up', async ({ page, setMock, source }) => {
+  test.skip(source === 'html', 'The website has no request limit; only the API plans on RapidAPI do.');
+  await openEvent(page);
+  await addByBib(page, '1');
+  await expect(card(page, 'Ada Lovelace').locator('.competition-title')).toHaveText('Novice Jack&Jill');
+
+  await setMock({ quotaUsedUp: true });
+  await refresh(page);
+  await expect(page.locator('#status-banner')).toHaveText('1 person could not be refreshed. Your scoring.dance API plan\'s request limit is used up. Cached data is shown where available.');
+  // What was loaded before stays.
+  await expect(card(page, 'Ada Lovelace').locator('.competition-title')).toHaveText('Novice Jack&Jill');
+});
+
+test('reads scoring.dance errors sent with an HTTP status, as RapidAPI documents them', async ({ page, setMock }) => {
+  // 403 for results the event withholds, 410 for the private Routines heat list, 404 for a bib
+  // no one has: each means what it does with HTTP 200, and none is a key problem.
+  await setMock({ errorsWithStatus: true, resultsReleased: true, resultsWithheld: true });
+  await openEvent(page);
+  await addByBib(page, '2');
+  const graceStrictly = competition(card(page, 'Grace Hopper'), 'Strictly Novice');
+  await expect(graceStrictly.locator('.comp-progress')).toHaveText('finalHeat 1');
+  await expect(page.locator('#status-banner')).toBeHidden();
+  await expect(page.locator('#show-results-button')).toBeHidden();
+
+  await addByBib(page, '77');
+  await expect(card(page, '77')).toContainText('Bib number 77 does not exist in event 393.');
+});
+
+// ---- Settings: choosing where scoring.dance's data comes from ----
+// Settings opens from Home, so most of these tests don't open an event. The website source reads
+// the mock's pages (the page fixture points it there).
+
+function useWebsite(page, mockUrl) {
+  return useDataSource(page, { kind: 'html' }, `${mockUrl}/api/`);
+}
+
+// The fixture saves its data source settings on every page load; this puts back the ones the app
+// saved before a reload, so a test can see them survive it.
+function keepSavedSettings(page) {
+  return page.addInitScript(() => {
+    const saved = sessionStorage.getItem('test-saved-prefs');
+    if (saved) localStorage.setItem('comptracker-prefs', saved);
+    window.addEventListener('pagehide', () => sessionStorage.setItem('test-saved-prefs', localStorage.getItem('comptracker-prefs')));
+  });
+}
+
+function savedDataSource(page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('comptracker-prefs')).dataSource);
+}
+
+function sourceChoice(page, name) {
+  return page.locator('.settings-choice', { hasText: name });
+}
+
+test('shows Settings among the Home tabs and during an event', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#view-tabs [data-view-tab]:visible')).toHaveText(['Home', 'Favourites', 'Settings']);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/#settings$/);
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+
+  await openEvent(page);
+  await expect(page.locator('#view-tabs [data-view-tab]:visible')).toHaveText(['Watch list', 'All rounds', 'Settings']);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/#settings$/);
+  await expect(page.locator('#settings-view')).toBeVisible();
+  await expect(page.locator('#dashboard-view')).toBeHidden();
+  await page.getByRole('tab', { name: 'Watch list' }).click();
+  await expect(page.locator('#dashboard-view')).toBeVisible();
+  await expect(page.locator('#settings-view')).toBeHidden();
+});
+
+test('switches to the API with a key, which RapidAPI gets from then on', async ({ page, mockUrl, setMock }) => {
+  await setMock({ rapidApiKey: API_KEY });
+  await useWebsite(page, mockUrl);
+  await keepSavedSettings(page);
+  await page.goto('/#settings');
+  await expect(page.getByRole('radio', { name: /^Website/ })).toBeChecked();
+  await expect(page.locator('#api-key')).toBeHidden();
+
+  await sourceChoice(page, 'scoring.dance API').click();
+  await expect(page.getByRole('radio', { name: /^scoring\.dance API/ })).toBeChecked();
+  await expect(page.locator('#api-key')).toHaveAttribute('type', 'password');
+  await page.locator('#api-key').fill(` ${API_KEY} `);
+  await page.locator('#api-key').press('Enter');
+  expect(await savedDataSource(page)).toMatchObject({ kind: 'api', apiKey: API_KEY, apiUrl: '' });
+  await page.getByRole('button', { name: 'Show key' }).click();
+  await expect(page.locator('#api-key')).toHaveAttribute('type', 'text');
+
+  // Back on Home, "Happening now" comes from the API, with the key.
+  const request = page.waitForRequest((item) => item.url().includes('/api/events.list.json'));
+  await page.getByRole('tab', { name: 'Home' }).click();
+  expect(await (await request).allHeaders()).toMatchObject({ 'x-rapidapi-key': API_KEY });
+  await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await expect(page.locator('#rate-limit-row')).toHaveText(/Requests left\s*499 of 500/);
+
+  await page.reload();
+  await expect(page.getByRole('radio', { name: /^scoring\.dance API/ })).toBeChecked();
+  await expect(page.locator('#api-key')).toHaveValue(API_KEY);
+});
+
+test('reads the API from a custom address once it is a web address', async ({ page, mockUrl }) => {
+  await useWebsite(page, mockUrl);
+  await keepSavedSettings(page);
+  await page.goto('/#settings');
+  await sourceChoice(page, 'scoring.dance API').click();
+  await page.getByText('Advanced').click();
+  await expect(page.locator('#proxy-address')).toBeHidden();
+
+  await page.locator('#api-url').fill('mock.example/api');
+  await page.locator('#api-url').blur();
+  await expect(page.locator('#api-url-note')).toHaveText('Enter an address that starts with https:// or http://.');
+  expect(await savedDataSource(page)).toMatchObject({ kind: 'api', apiUrl: '' });
+
+  const address = new URL(`${mockUrl}/api/`, page.url()).href;
+  await page.locator('#api-url').fill(address);
+  await page.locator('#api-url').blur();
+  await expect(page.locator('#api-url-note')).toHaveText('Leave blank to use RapidAPI. Any server that offers the same API works.');
+  expect(await savedDataSource(page)).toMatchObject({ kind: 'api', apiUrl: address });
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await expect(page.locator('#test-connection-result')).toHaveText('Connected — 3 events');
+
+  await page.reload();
+  await page.getByText('Advanced').click();
+  await expect(page.locator('#api-url')).toHaveValue(address);
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
+});
+
+test('fills in allorigins.win as the website\'s proxy', async ({ page, mockUrl }) => {
+  await useWebsite(page, mockUrl);
+  await page.goto('/#settings');
+  await expect(page.locator('#proxy-address')).toBeHidden();
+  await page.getByText('Advanced').click();
+  await expect(page.locator('#api-url')).toBeHidden();
+
+  await page.locator('#proxy-address').fill('ftp://proxy.example/');
+  await page.locator('#proxy-address').press('Enter');
+  await expect(page.locator('#proxy-note')).toHaveText('Enter an address that starts with https:// or http://.');
+  await expect(page.locator('#proxy-address')).toHaveAttribute('aria-invalid', '');
+
+  await page.getByRole('button', { name: 'Use allorigins.win' }).click();
+  await expect(page.locator('#proxy-address')).toHaveValue('https://api.allorigins.win/raw?url=');
+  await expect(page.locator('#proxy-address')).not.toHaveAttribute('aria-invalid');
+  expect(await savedDataSource(page)).toMatchObject({ kind: 'html', proxy: 'https://api.allorigins.win/raw?url=' });
+  expect(await page.evaluate(() => dataSource().proxy)).toBe('https://api.allorigins.win/raw?url=');
+});
+
+test('tests the connection with the settings as they are', async ({ page, mockUrl, setMock }) => {
+  await setMock({ rapidApiKey: API_KEY });
+  await useDataSource(page, { kind: 'api', apiKey: '', apiUrl: '' }, `${mockUrl}/api/`);
+  await page.goto('/#settings');
+  const result = page.locator('#test-connection-result');
+  const testButton = page.getByRole('button', { name: 'Test connection' });
+  await testButton.click();
+  await expect(result).toHaveText('Enter your API key first.');
+
+  await page.locator('#api-key').fill('someone-elses-key');
+  await testButton.click();
+  await expect(result).toHaveText('Could not connect. scoring.dance API key not accepted.');
+  await expect(result).toHaveAttribute('data-kind', 'error');
+
+  // The key is saved as the button is tapped, without leaving the field first.
+  await page.locator('#api-key').fill(API_KEY);
+  await testButton.click();
+  await expect(result).toHaveText('Connected — 3 events');
+  await expect(result).toHaveAttribute('data-kind', 'ok');
+  await expect(page.locator('#rate-limit-value')).toHaveText('499 of 500');
+  // A change makes the result out of date.
+  await sourceChoice(page, 'Website').click();
+  await expect(result).toBeHidden();
+});
+
+test.describe('the toast about API keys', () => {
+  test.use({ apiKeyToast: true });
+
+  test('shows once on Home and opens Settings', async ({ page, mockUrl }) => {
+    await useWebsite(page, mockUrl);
+    await page.goto('/');
+    const toast = page.locator('.toast');
+    await expect(toast).toContainText("Reading scoring.dance's website. Have an API key?");
+    await toast.getByRole('button', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/#settings$/);
+    await expect(page.locator('#settings-view')).toBeVisible();
+    await expect(toast).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'Home' }).click();
+    await page.reload();
+    await expect(page.locator('#live-events-list')).not.toBeEmpty();
+    await expect(toast).toHaveCount(0);
+  });
+
+  test('can be dismissed, and is gone for good', async ({ page, mockUrl }) => {
+    await useWebsite(page, mockUrl);
+    await page.goto('/');
+    await page.locator('.toast').getByRole('button', { name: 'Dismiss' }).click();
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('#live-events-list')).not.toBeEmpty();
+    await expect(page.locator('.toast')).toHaveCount(0);
+  });
+
+  test('is not shown to someone who reads the API already', async ({ page, mockUrl }) => {
+    await useDataSource(page, { kind: 'api', apiUrl: `${mockUrl}/api/` });
+    await page.goto('/');
+    await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
+    await expect(page.locator('.toast')).toHaveCount(0);
+  });
 });

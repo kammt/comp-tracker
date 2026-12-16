@@ -1,0 +1,262 @@
+{
+ "result": {
+  "event": {
+   "id": "474",
+   "name": "Berlin Swing Revolution 2026"
+  },
+  "is_classicjnj": false,
+  "is_jnj": true,
+  "is_strictly": false,
+  "is_team": false,
+  "is_final": true,
+  "round": {
+   "type": "final"
+  },
+  "comp_type": 1,
+  "name": "Revolutionary Jack&Jill final",
+  "lists": [
+   {
+    "judges": [
+     {
+      "name": {
+       "long": "Hanna Junk",
+       "short": "HJ"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Leonie Schwan",
+       "short": "LS"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Muriel Guthoff",
+       "short": "MG"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Savana Barreau",
+       "short": "SB"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Stefanie Tschom",
+       "short": "ST"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "John Kirkconnell",
+       "short": "JK"
+      },
+      "cj": true,
+      "ignored": false
+     }
+    ],
+    "rows": [
+     {
+      "dancer": {
+       "bib": "158",
+       "fullname": "João Parada",
+       "wsdc": {
+        "id": "10214"
+       }
+      },
+      "partner": {
+       "bib": "160",
+       "fullname": "Savana Barreau",
+       "wsdc": {
+        "id": "10273"
+       }
+      },
+      "places": [
+       "1",
+       "1",
+       "1",
+       "5",
+       "1",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 1,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "145",
+       "fullname": "Franz Magen",
+       "wsdc": {
+        "id": "18036"
+       }
+      },
+      "partner": {
+       "bib": "67",
+       "fullname": "Stefanie Tschom",
+       "wsdc": {
+        "id": "17340"
+       }
+      },
+      "places": [
+       "2",
+       "2",
+       "3",
+       "1",
+       "5",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 2,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "34",
+       "fullname": "Pavel Katunin",
+       "wsdc": {
+        "id": "14201"
+       }
+      },
+      "partner": {
+       "bib": "9",
+       "fullname": "Hanna Junk",
+       "wsdc": {
+        "id": "22414"
+       }
+      },
+      "places": [
+       "5",
+       "3",
+       "2",
+       "2",
+       "2",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 3,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "26",
+       "fullname": "Philipp Winking",
+       "wsdc": {
+        "id": "22425"
+       }
+      },
+      "partner": {
+       "bib": "57",
+       "fullname": "Leonie Schwan",
+       "wsdc": {
+        "id": "21866"
+       }
+      },
+      "places": [
+       "3",
+       "5",
+       "4",
+       "4",
+       "3",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 4,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "159",
+       "fullname": "Lee Easton",
+       "wsdc": {
+        "id": "5457"
+       }
+      },
+      "partner": {
+       "bib": "126",
+       "fullname": "Muriel Guthoff",
+       "wsdc": {
+        "id": "21879"
+       }
+      },
+      "places": [
+       "4",
+       "4",
+       "5",
+       "3",
+       "4",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 5,
+      "scratched": false
+     }
+    ]
+   }
+  ],
+  "timestamp": {
+   "string": "2026-12-12 23:51:37"
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.0015881061553955078,
+ "timestamp": {
+  "unix": 1797435979.995959,
+  "iso8601": "2026-12-16T15:46:19+00:00"
+ },
+ "request": {
+  "round": "7504",
+  "_namespace": "round",
+  "_method": "result",
+  "_format": "json"
+ }
+}

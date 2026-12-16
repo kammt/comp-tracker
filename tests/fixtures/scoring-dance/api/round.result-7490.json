@@ -1,0 +1,2586 @@
+{
+ "result": {
+  "event": {
+   "id": "467",
+   "name": "Winter White 2026"
+  },
+  "is_classicjnj": false,
+  "is_jnj": false,
+  "is_strictly": true,
+  "is_team": false,
+  "is_final": false,
+  "round": {
+   "type": "prelim"
+  },
+  "comp_type": 2,
+  "name": "Strictly Novice prelim",
+  "lists": [
+   {
+    "judges": [
+     {
+      "name": {
+       "long": "Chloe Winzar",
+       "short": "CW"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Christina Landowski",
+       "short": "CL"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Fran Vidal",
+       "short": "FV"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Jason Sun",
+       "short": "JS"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Martine Saetereng",
+       "short": "MS"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "My Hanh Tu",
+       "short": "MHT"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Veronika Langmo",
+       "short": "VL"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Irina Puzanova",
+       "short": "IP"
+      },
+      "cj": true,
+      "ignored": false
+     }
+    ],
+    "rows": [
+     {
+      "dancer": {
+       "bib": "726",
+       "fullname": "Fredrik Sjöstedt",
+       "wsdc": {
+        "id": "29269"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Krisztina Kovacs"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 70,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "841",
+       "fullname": "Nelly Ylitalo",
+       "wsdc": {
+        "id": "25604"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Niina Taskinen"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 70,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "543",
+       "fullname": "Elias Skistad",
+       "wsdc": {
+        "id": "26777"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Kaia Pedersen"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 70,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "775",
+       "fullname": "Jørgen Straumsnes Tangen"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Pia Tangen Straumsnes"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 70,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "870",
+       "fullname": "Gabriel Reikl",
+       "wsdc": {
+        "id": "28625"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Raffaela Kotys"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 70,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "502",
+       "fullname": "Dan Nguyen",
+       "wsdc": {
+        "id": "24115"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Mathilde Antiphon"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 70,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "521",
+       "fullname": "Lisa McMahon",
+       "wsdc": {
+        "id": "25524"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Margot Hamelin"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       4.3,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "A2",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 64.3,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "628",
+       "fullname": "Ole Arne Jakobsen Steen",
+       "wsdc": {
+        "id": "24767"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Emma Suni Johansen"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       4.2,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "A3",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 64.2,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "587",
+       "fullname": "Per Boregrim",
+       "wsdc": {
+        "id": "28661"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Marie Boregrim"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       0,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "791",
+       "fullname": "Amanda Kajava",
+       "wsdc": {
+        "id": "23016"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Maria Baranova"
+      },
+      "points": [
+       10,
+       0,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "669",
+       "fullname": "Benedicte Mari Dahl-Idigo"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Barbro Hansen-Dahl"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       0,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "844",
+       "fullname": "Bartosz Wackowski",
+       "wsdc": {
+        "id": "24427"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Magdalena Kierczyńska"
+      },
+      "points": [
+       10,
+       10,
+       0,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "651",
+       "fullname": "Siv-Karin Rødhyll",
+       "wsdc": {
+        "id": "19364"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Inger-Marie Borgenvik"
+      },
+      "points": [
+       0,
+       10,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "571",
+       "fullname": "Emma Mandin",
+       "wsdc": {
+        "id": "12610"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Julie André"
+      },
+      "points": [
+       10,
+       0,
+       10,
+       10,
+       10,
+       10,
+       4.5,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "A1",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 54.5,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "579",
+       "fullname": "Artemii Efimov",
+       "wsdc": {
+        "id": "29015"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Luisa Schrempf"
+      },
+      "points": [
+       4.3,
+       10,
+       10,
+       10,
+       10,
+       0,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "A2",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 54.3,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "643",
+       "fullname": "Anders Björklund",
+       "wsdc": {
+        "id": "26750"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Helena Grandell"
+      },
+      "points": [
+       4.2,
+       0,
+       10,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "A3",
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 54.2,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "852",
+       "fullname": "Annaliese Mann",
+       "wsdc": {
+        "id": "25442"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Nynke de Roest"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       0,
+       10,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       "YES",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 50,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "710",
+       "fullname": "Riyaz Hamidon",
+       "wsdc": {
+        "id": "29248"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Ellen Romsaas"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 50,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "645",
+       "fullname": "Atte Sarkonen",
+       "wsdc": {
+        "id": "26677"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Karoliina Paavilainen"
+      },
+      "points": [
+       0,
+       10,
+       0,
+       10,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 50,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "562",
+       "fullname": "Sindre Vatne Storesund",
+       "wsdc": {
+        "id": "27233"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Ann-Cecilie Stokkenes"
+      },
+      "points": [
+       10,
+       10,
+       0,
+       4.3,
+       10,
+       4.5,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "NO",
+       "A2",
+       "YES",
+       "A1",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 48.8,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "739",
+       "fullname": "Erlend Søhoel",
+       "wsdc": {
+        "id": "19620"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Guro Stafseth"
+      },
+      "points": [
+       10,
+       0,
+       4.2,
+       10,
+       4.5,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "NO",
+       "A3",
+       "YES",
+       "A1",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 48.7,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "510",
+       "fullname": "Papick Garcia Taboada",
+       "wsdc": {
+        "id": "25159"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Eva Garcia Taboada"
+      },
+      "points": [
+       10,
+       10,
+       0,
+       4.2,
+       10,
+       10,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "NO",
+       "A3",
+       "YES",
+       "YES",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 44.2,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "624",
+       "fullname": "Daniel Wagner",
+       "wsdc": {
+        "id": "25236"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Britta Kössendrup"
+      },
+      "points": [
+       4.5,
+       4.3,
+       4.3,
+       10,
+       10,
+       10,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "A1",
+       "A2",
+       "A2",
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 43.099999999999994,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "755",
+       "fullname": "Michael Neugebauer",
+       "wsdc": {
+        "id": "23636"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Jérôme Speck"
+      },
+      "points": [
+       0,
+       10,
+       0,
+       0,
+       10,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "YES",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 40,
+      "state": "CB",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "633",
+       "fullname": "Torstein Mostad"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Ragne Grønning Almberg"
+      },
+      "points": [
+       10,
+       4.5,
+       10,
+       10,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "A1",
+       "YES",
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 34.5,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "626",
+       "fullname": "Jon Riber Sparre",
+       "wsdc": {
+        "id": "28191"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Lene Løtveit"
+      },
+      "points": [
+       10,
+       10,
+       10,
+       0,
+       4.2,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "NO",
+       "A3",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 34.2,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "650",
+       "fullname": "Veronica Ekström",
+       "wsdc": {
+        "id": "22838"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Andreas Ohlin"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       10,
+       10,
+       4.2,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "YES",
+       "YES",
+       "A3",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 34.2,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "877",
+       "fullname": "Tommy Nygård"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Lone Amundsen"
+      },
+      "points": [
+       0,
+       10,
+       4.5,
+       0,
+       4.3,
+       4.3,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "A1",
+       "NO",
+       "A2",
+       "A2",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 33.1,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "683",
+       "fullname": "Filip Borén"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Borghild Aarskog Myhre"
+      },
+      "points": [
+       0,
+       0,
+       10,
+       0,
+       0,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 30,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "531",
+       "fullname": "Fredrik Studsrud",
+       "wsdc": {
+        "id": "24721"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Tone Regine Løland"
+      },
+      "points": [
+       10,
+       0,
+       10,
+       0,
+       0,
+       0,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 30,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "667",
+       "fullname": "Ørjan Andreassen",
+       "wsdc": {
+        "id": "29231"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Andri Haavardstun"
+      },
+      "points": [
+       0,
+       10,
+       10,
+       0,
+       0,
+       10,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "YES",
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 30,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "655",
+       "fullname": "Roald Aartun"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Ida Elisabeth Walker"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       4.5,
+       0,
+       10,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "A1",
+       "NO",
+       "YES",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 24.5,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "751",
+       "fullname": "Atle Sortland"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Synnøve Glinje"
+      },
+      "points": [
+       10,
+       4.2,
+       0,
+       0,
+       0,
+       0,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "A3",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 24.2,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "765",
+       "fullname": "Katharina Wagler"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Mirac M. Atmaca"
+      },
+      "points": [
+       0,
+       0,
+       10,
+       0,
+       0,
+       10,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 20,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "787",
+       "fullname": "Kay Walkling",
+       "wsdc": {
+        "id": "28608"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Ann-Kathrin Umland"
+      },
+      "points": [
+       0,
+       10,
+       0,
+       0,
+       0,
+       0,
+       10,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "YES",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 20,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "828",
+       "fullname": "Jan Terje Tyssekvam",
+       "wsdc": {
+        "id": "29237"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Nina Berntsen"
+      },
+      "points": [
+       0,
+       10,
+       0,
+       0,
+       10,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 20,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "833",
+       "fullname": "Jørgen Ellingsen"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Yvonne Antonsen"
+      },
+      "points": [
+       10,
+       0,
+       0,
+       0,
+       10,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 20,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "566",
+       "fullname": "Lutz Timpe",
+       "wsdc": {
+        "id": "28854"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Caloling Sun-Haug"
+      },
+      "points": [
+       10,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 10,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "840",
+       "fullname": "Bjørn Ole Raknes"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Kristina Velure"
+      },
+      "points": [
+       0,
+       0,
+       10,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 10,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "659",
+       "fullname": "Avishay Lavie",
+       "wsdc": {
+        "id": "13440"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Daria Singer"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       10,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "YES",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 10,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "879",
+       "fullname": "Jacob Rittich",
+       "wsdc": {
+        "id": "28901"
+       }
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Janina Köhler"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 0,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "869",
+       "fullname": "Martin Andreas Vevstad"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "AK Lie"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 0,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "881",
+       "fullname": "Tore Aanstad"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Linn-Cicilia Pedersen"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 0,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "656",
+       "fullname": "Kjell Arvid sandhåland"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "turid homme"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 0,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "736",
+       "fullname": "Hauk Sitre"
+      },
+      "partner": {
+       "bib": null,
+       "fullname": "Elisabeth van Dujin"
+      },
+      "points": [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       null
+      ],
+      "prelimscores": [
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       "NO",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 0,
+      "state": "",
+      "scratched": false
+     }
+    ]
+   }
+  ],
+  "timestamp": {
+   "string": "2026-12-04 21:57:55"
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.0028641223907470703,
+ "timestamp": {
+  "unix": 1797435752.855847,
+  "iso8601": "2026-12-16T15:42:32+00:00"
+ },
+ "request": {
+  "round": "7490",
+  "_namespace": "round",
+  "_method": "result",
+  "_format": "json"
+ }
+}

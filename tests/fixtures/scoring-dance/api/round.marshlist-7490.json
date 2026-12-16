@@ -1,0 +1,679 @@
+{
+ "result": {
+  "id": 7490,
+  "name": "Strictly Novice prelim",
+  "cut": {
+   "yes": "24",
+   "alt": "3"
+  },
+  "status": {
+   "id": 99,
+   "text": "finished"
+  },
+  "num_heats": 2,
+  "tablet": {
+   "enabled": false
+  },
+  "heats": {
+   "1": {
+    "leader": [
+     {
+      "pid": "94525",
+      "bib": "502",
+      "name": "Dan Nguyen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94533",
+      "bib": "510",
+      "name": "Papick Garcia Taboada",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94585",
+      "bib": "562",
+      "name": "Sindre Vatne Storesund",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94589",
+      "bib": "566",
+      "name": "Lutz Timpe",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94649",
+      "bib": "626",
+      "name": "Jon Riber Sparre",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94651",
+      "bib": "628",
+      "name": "Ole Arne Jakobsen Steen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94656",
+      "bib": "633",
+      "name": "Torstein Mostad",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94668",
+      "bib": "645",
+      "name": "Atte Sarkonen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94679",
+      "bib": "656",
+      "name": "Kjell Arvid sandhåland",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94682",
+      "bib": "659",
+      "name": "Avishay Lavie",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94692",
+      "bib": "669",
+      "name": "Benedicte Mari Dahl-Idigo",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94733",
+      "bib": "710",
+      "name": "Riyaz Hamidon",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94749",
+      "bib": "726",
+      "name": "Fredrik Sjöstedt",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94762",
+      "bib": "739",
+      "name": "Erlend Søhoel",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94774",
+      "bib": "751",
+      "name": "Atle Sortland",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94788",
+      "bib": "765",
+      "name": "Katharina Wagler",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94798",
+      "bib": "775",
+      "name": "Jørgen Straumsnes Tangen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94810",
+      "bib": "787",
+      "name": "Kay Walkling",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94851",
+      "bib": "828",
+      "name": "Jan Terje Tyssekvam",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94856",
+      "bib": "833",
+      "name": "Jørgen Ellingsen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94867",
+      "bib": "844",
+      "name": "Bartosz Wackowski",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94892",
+      "bib": "869",
+      "name": "Martin Andreas Vevstad",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94900",
+      "bib": "877",
+      "name": "Tommy Nygård",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "follower": [
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Mathilde Antiphon",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Eva Garcia Taboada",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Ann-Cecilie Stokkenes",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Caloling Sun-Haug",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Lene Løtveit",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Emma Suni Johansen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Ragne Grønning Almberg",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Karoliina Paavilainen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "turid homme",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Daria Singer",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Barbro Hansen-Dahl",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Ellen Romsaas",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Krisztina Kovacs",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Guro Stafseth",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Synnøve Glinje",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Mirac M. Atmaca",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Pia Tangen Straumsnes",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Ann-Kathrin Umland",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Nina Berntsen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Yvonne Antonsen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Magdalena Kierczyńska",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "AK Lie",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Lone Amundsen",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "heat": 1
+   },
+   "2": {
+    "leader": [
+     {
+      "pid": "94544",
+      "bib": "521",
+      "name": "Lisa McMahon",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94554",
+      "bib": "531",
+      "name": "Fredrik Studsrud",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94566",
+      "bib": "543",
+      "name": "Elias Skistad",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94594",
+      "bib": "571",
+      "name": "Emma Mandin",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94602",
+      "bib": "579",
+      "name": "Artemii Efimov",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94610",
+      "bib": "587",
+      "name": "Per Boregrim",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94647",
+      "bib": "624",
+      "name": "Daniel Wagner",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94666",
+      "bib": "643",
+      "name": "Anders Björklund",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94673",
+      "bib": "650",
+      "name": "Veronica Ekström",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94674",
+      "bib": "651",
+      "name": "Siv-Karin Rødhyll",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94678",
+      "bib": "655",
+      "name": "Roald Aartun",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94690",
+      "bib": "667",
+      "name": "Ørjan Andreassen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94706",
+      "bib": "683",
+      "name": "Filip Borén",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94759",
+      "bib": "736",
+      "name": "Hauk Sitre",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94778",
+      "bib": "755",
+      "name": "Michael Neugebauer",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94814",
+      "bib": "791",
+      "name": "Amanda Kajava",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94863",
+      "bib": "840",
+      "name": "Bjørn Ole Raknes",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94864",
+      "bib": "841",
+      "name": "Nelly Ylitalo",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94875",
+      "bib": "852",
+      "name": "Annaliese Mann",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94893",
+      "bib": "870",
+      "name": "Gabriel Reikl",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94902",
+      "bib": "879",
+      "name": "Jacob Rittich",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": "94904",
+      "bib": "881",
+      "name": "Tore Aanstad",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "follower": [
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Margot Hamelin",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Tone Regine Løland",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Kaia Pedersen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Julie André",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Luisa Schrempf",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Marie Boregrim",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Britta Kössendrup",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Helena Grandell",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Andreas Ohlin",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Inger-Marie Borgenvik",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Ida Elisabeth Walker",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Andri Haavardstun",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Borghild Aarskog Myhre",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Elisabeth van Dujin",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Jérôme Speck",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Maria Baranova",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Kristina Velure",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Niina Taskinen",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Nynke de Roest",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Raffaela Kotys",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Janina Köhler",
+      "scratched": false,
+      "hoh": ""
+     },
+     {
+      "pid": null,
+      "bib": null,
+      "name": "Linn-Cicilia Pedersen",
+      "scratched": false,
+      "hoh": ""
+     }
+    ],
+    "heat": 2
+   }
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.04655599594116211,
+ "timestamp": {
+  "unix": 1797435872.235654,
+  "iso8601": "2026-12-16T15:44:32+00:00"
+ },
+ "request": {
+  "round": "7490",
+  "_namespace": "round",
+  "_method": "marshlist",
+  "_format": "json"
+ }
+}

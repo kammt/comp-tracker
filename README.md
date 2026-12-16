@@ -13,8 +13,9 @@ Instead of searching for each person on the event wall one by one, you build a w
 - **SwingPoints favourites:** see the dancers you follow on [SwingPoints](https://apps.apple.com/app/swingpoints/id1214670404) and add the ones competing at the event in one go. If your account has your own WSDC number set as its profile, you can add yourself the same way, and your card always stays at the top of the watch list. SwingPoints has no public API, so this may stop working if its app changes.
 - **Change highlighting:** people whose results changed are marked after a refresh.
 - **Refresh on demand:** results only update when you ask, so the app never polls scoring.dance in the background.
+- **Website or API:** by default CompTracker reads scoring.dance's public website, which is free and needs no key, but its name search only finds people once their start lists are out and it shows no round start times. With your own key for the [scoring.dance API](https://rapidapi.com/goo1/api/scoring-dance) on RapidAPI (there's a free plan), you get both.
 - **Works like an app:** add it to your home screen. The last fetched results stay visible offline.
-- **Private by design:** everything is stored in your browser, with no account and no server. Your SwingPoints login is encrypted on your device and sent only to SwingPoints.
+- **Private by design:** everything is stored in your browser, with no account and no server. Your SwingPoints login is encrypted on your device and sent only to SwingPoints, and your API key is sent only to the API.
 
 ## How to use
 1. Pick your event under *Happening now*. CompTracker lists the scoring.dance events that are running right now.
@@ -23,6 +24,7 @@ Instead of searching for each person on the event wall one by one, you build a w
 4. Pull down or tap ↻ whenever you want the latest results.
 5. Tap any round to see its heat lists or results, or browse every round under *All rounds*.
 6. Going to two events the same weekend? Tap the calendar button, then *Add another event*.
+7. Have an API key? Open the *Settings* tab, pick *scoring.dance API*, paste your key and tap *Test connection*. *Advanced* holds a custom API address, or a proxy for the website.
 
 ## Running locally
 CompTracker is plain HTML, CSS and JavaScript with no build step. Serve the folder with any static web server, for example:

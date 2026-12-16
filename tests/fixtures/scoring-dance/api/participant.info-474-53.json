@@ -1,0 +1,154 @@
+{
+ "result": {
+  "pid": 95427,
+  "event_id": 474,
+  "bib": 53,
+  "prename": "Raphael",
+  "lastname": "Krauthann",
+  "name": "Raphael Krauthann",
+  "wsdc_id": 17823,
+  "country": "DEU",
+  "city": "Augsburg",
+  "event": {
+   "id": 474,
+   "name": "Berlin Swing Revolution 2026"
+  },
+  "partner": null,
+  "dt_checkin": {
+   "unix": 1797014330,
+   "iso8601": "2026-12-11T19:38:50+01:00"
+  },
+  "competitions": [
+   {
+    "id": 3786,
+    "name": "All-Stars Jack&Jill",
+    "role": "L",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7579,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       2
+      ]
+     },
+     {
+      "id": 7580,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3787,
+    "name": "History Jack&Jill",
+    "role": "L",
+    "partner_name": "Leonie Schwan",
+    "rounds": [
+     {
+      "id": 7581,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     },
+     {
+      "id": 7582,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3788,
+    "name": "Switch Jack&Jill",
+    "role": "L",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7583,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     },
+     {
+      "id": 7585,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.005142927169799805,
+ "timestamp": {
+  "unix": 1797435970.468968,
+  "iso8601": "2026-12-16T15:46:10+00:00"
+ },
+ "request": {
+  "event": "474",
+  "bib": "53",
+  "_namespace": "participant",
+  "_method": "info",
+  "_format": "json"
+ }
+}
