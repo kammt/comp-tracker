@@ -189,6 +189,7 @@ test('shows event 474 the same from the website and from the API', async () => {
 // without Access-Control-Allow-Origin, so the website source reads the results instead (see
 // HtmlSource.wallPage()). Fredrik (726) leads in the Novice Jack&Jill and in the Strictly Novice
 // (a couple competition), whose final he won.
+const competitorCounts = {};
 for (const mode of MODES) {
   test(`follows someone at event 467, whose wall has closed, from the ${mode === 'html' ? 'website' : 'API'}`, async ({ page }) => {
     await chooseSource(page, mode);
@@ -199,6 +200,18 @@ for (const mode of MODES) {
     await expect(strictly.locator('.meta-line')).toHaveText('Leader · with Krisztina Kovacs');
     await expect(strictly.locator('.comp-progress')).toHaveText(/^final1st of \d+$/);
     seen[`467-${mode}`] = { cards: await cards(page, '#results', { heatsAsIn: true }) };
+
+    // The competitor list: the API still gives the heat lists, the website only the results,
+    // which name everyone who danced.
+    await page.locator('#add-person-button').click();
+    await page.getByRole('tab', { name: 'By name' }).click();
+    await page.getByRole('button', { name: 'Load competitor list' }).click();
+    await expect(page.locator('#roster-copy')).toContainText(/\d+ competitors · loaded/, SLOW);
+    competitorCounts[mode] = Number((await page.locator('#roster-copy').textContent()).match(/(\d+) competitors/)[1]);
+    expect(competitorCounts[mode]).toBeGreaterThan(50);
+    await page.locator('#name-query').fill('sjostedt');
+    await expect(page.locator('#name-suggestions .suggestion')).toContainText('#726');
+    await page.locator('#close-add-dialog').click();
 
     await page.locator('#view-tabs [data-view-tab="rounds"]').click();
     await expect(page.locator('#rounds-content .group-title').first()).toBeVisible(SLOW);
@@ -213,6 +226,9 @@ test('shows event 467 the same from the website and from the API, but for heats'
   expect(seen['467-html'], 'the website run').toBeTruthy();
   expect(seen['467-api'], 'the API run').toBeTruthy();
   expect(seen['467-html']).toEqual(seen['467-api']);
+  // Someone in a heat list who never danced (or a name spelled otherwise) can be missing from
+  // the results.
+  expect(Math.abs(competitorCounts.html - competitorCounts.api)).toBeLessThanOrEqual(5);
 });
 
 test('says so when RapidAPI does not accept the API key', async ({ page }) => {

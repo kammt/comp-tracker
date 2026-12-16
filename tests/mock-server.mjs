@@ -29,6 +29,10 @@ const SWINGPOINTS_LOGIN = { email: 'dancer@example.com', password: 'correct hors
 const INITIAL_STATE = {
   // The prelims' results and the finals' heat lists are out.
   resultsReleased: false,
+  // The event is over and the website has closed its wall: every wall page redirects to the
+  // results without letting other origins read the redirect (as event 393's does), so the
+  // browser sees a failed request. The API still gives the heat lists.
+  wallClosed: false,
   // Ada was moved from heat 2 to heat 3 (a change to her info that isn't a result).
   adaMovedHeat: false,
   // The Routines final's heat list is public (it starts out private, as lists often do).
@@ -700,6 +704,7 @@ function sitePageFor(path, params, state) {
   const roundOf = (file) => rounds.find((round) => `${round.id}.html` === file);
   const apiParams = (extra) => new URLSearchParams({ event: String(event.id), ...extra });
   if (section === 'wall') {
+    if (state.wallClosed) return null;
     if (rest === 'schedule' && params.get('act') === 'getdatajson') return null;
     if (!rest && params.has('q')) {
       const bib = params.get('q').trim();

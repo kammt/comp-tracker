@@ -227,6 +227,23 @@ test('ignores the partner a Jack&Jill names, and shows the one from the final', 
   await expect(results.locator('.meta-line')).toHaveText('Leader · with Grace Hopper');
 });
 
+test('loads the competitor list of an event that is over from its results', async ({ page, setMock, source }) => {
+  await setMock({ resultsReleased: true, wallClosed: true });
+  await openEvent(page);
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  // The API still gives every heat list. The website only has the results that are out, which
+  // name some partners without a bib or spelled otherwise.
+  await expect(page.locator('#roster-copy')).toContainText(source === 'api' ? '11 competitors' : '10 competitors');
+  await expect(page.locator('#roster-copy')).not.toContainText('Someone missing?');
+  await page.locator('#name-query').fill('emilie');
+  const suggestions = page.locator('#name-suggestions .suggestion');
+  await expect(suggestions).toHaveCount(1);
+  await expect(suggestions).toContainText('Émilie du Châtelet');
+  await expect(suggestions).toContainText('#4');
+});
+
 test('loads every competitor\'s name and adds one by name', async ({ page }) => {
   await openEvent(page);
   await page.locator('#add-person-button').click();

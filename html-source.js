@@ -631,10 +631,17 @@ function siteResultTable(table) {
       for (let index = 0; index < span; index += 1) cells.push(span > 1 ? null : cell);
     });
     const nameCell = cells[nameIndex];
-    const name = siteText(nameCell);
-    if (!name) return null;
+    // A Jack&Jill danced with one partner throughout (event 467's Avalanche prelim) gives both
+    // bibs in one cell, "738/737", and the API gives each dancer theirs. A follower whose leader
+    // scratched is a row of their own, "/606" and no leader (as in the API).
+    const bibs = siteText(cells[bibIndex]).match(/^(\d*)\s*\/\s*(\d*)$/);
+    if (!siteText(nameCell) && !bibs) return null;
     const result = { dancer: siteResultPerson(cells[bibIndex], nameCell) };
     if (siteText(cells[partnerIndex])) result.partner = siteResultPerson(null, cells[partnerIndex]);
+    if (bibs) {
+      result.dancer.bib = bibs[1] || null;
+      if (result.partner) result.partner.bib = bibs[2] || null;
+    }
     if (judges) {
       const marks = judgeIndexes.map((index) => cells[index]);
       if (isFinal) {

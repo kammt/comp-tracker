@@ -170,8 +170,9 @@ test('reads results as the API gives them', async ({ page }) => {
   // 7571: a prelim with the chief judge's tie-break score; 7573: a Jack&Jill final, where only
   // the page's structured data has the partners' bibs; 7581: a prelim whose followers weren't
   // judged; 7504: a final of one heat; 7477: a prelim with a scratched dancer; 7490 and 7505: a
-  // Strictly prelim and final (partners without bibs); 7004: a final no judge placed.
-  for (const [eventId, roundId] of [['474', '7571'], ['474', '7573'], ['474', '7581'], ['474', '7504'], ['467', '7477'], ['467', '7490'], ['467', '7505'], ['450', '7004']]) {
+  // Strictly prelim and final (partners without bibs); 7496: a Jack&Jill prelim danced with one
+  // partner throughout, both bibs in one cell ("738/737"); 7004: a final no judge placed.
+  for (const [eventId, roundId] of [['474', '7571'], ['474', '7573'], ['474', '7581'], ['474', '7504'], ['467', '7477'], ['467', '7490'], ['467', '7505'], ['467', '7496'], ['450', '7004']]) {
     const { value, requests } = await call(page, 'roundResult', eventId, roundId);
     expect(value, `round ${roundId}`).toEqual(resultFields(api(`round.result-${roundId}`)));
     expect(requests).toEqual([`enUS/events/${eventId}/results/${roundId}.html`]);

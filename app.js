@@ -877,9 +877,9 @@ function hasBib(person) {
 // People watched by name who have since got a bib (say, they entered a Jack&Jill), as a Map of
 // name entry → bib. The search only knows people with a bib, ignores accents and case and
 // matches part of a name, so it is given the name's longest word and the full names are
-// compared here. A source without a search offers the people in the event's heat lists instead
-// (`eventRounds`, the round list or a promise of it, says which rounds have them); a new entrant
-// is in one as soon as their round's lists are out. A name that two people with a bib share
+// compared here. A source without a search offers the people in the event's heat lists (or
+// results, see roundEntries) instead (`eventRounds`, the round list or a promise of it, says which
+// rounds have them); a new entrant is in one as soon as their round's lists are out. A name that two people with a bib share
 // stays a name entry.
 async function findNewBibs(eventId, queries, eventRounds = null) {
   const named = queries.filter(queryName);
@@ -893,9 +893,9 @@ async function findNewBibs(eventId, queries, eventRounds = null) {
     }));
     candidates = settled.map((item) => (item.status === 'fulfilled' ? item.value?.results || [] : []));
   } else {
-    const listed = ((await eventRounds) || []).filter((round) => Number(round.heats) > 0);
-    const lists = await Promise.allSettled(listed.map((round) => dataSource().heatList(eventId, round.id)));
-    const people = lists.flatMap((item) => (item.status === 'fulfilled' ? heatListEntries(item.value) : []));
+    const listed = ((await eventRounds) || []).filter((round) => Number(round.heats) > 0 || round.results_published);
+    const lists = await Promise.allSettled(listed.map((round) => roundEntries(eventId, round)));
+    const people = lists.flatMap((item) => (item.status === 'fulfilled' ? item.value : []));
     candidates = named.map(() => people);
   }
   const found = new Map();
@@ -941,7 +941,7 @@ async function fetchRoster(eventId) {
   const searchable = dataSource().capabilities.search;
   const [search, ...lists] = await Promise.allSettled([
     searchable ? dataSource().search(eventId, '%', ROSTER_SEARCH_LIMIT) : Promise.resolve(null),
-    ...rounds.map((round) => dataSource().heatList(eventId, round.id)),
+    ...rounds.map((round) => roundEntries(eventId, round)),
   ]);
   const people = new Map();
   const add = (bib, name) => {
@@ -951,7 +951,7 @@ async function fetchRoster(eventId) {
   };
   // Followers in couple competitions have no bib there; those with none anywhere are added by name.
   const withoutBib = [];
-  lists.filter((item) => item.status === 'fulfilled').forEach((item) => heatListEntries(item.value).forEach((person) => {
+  lists.filter((item) => item.status === 'fulfilled').forEach((item) => item.value.forEach((person) => {
     if (hasBib(person)) add(person.bib, person.name);
     else withoutBib.push(person.name);
   }));
@@ -972,8 +972,25 @@ async function fetchRoster(eventId) {
     // Without any public start list only the search's first 100 people are known, or no one
     // without a search (`searched: false`).
     partial: !listsLoaded && (!searchable || searchResults.length >= ROSTER_SEARCH_LIMIT),
+    // Every round's list was read, so no one can be missing.
+    ...(rounds.length && lists.every((item) => item.status === 'fulfilled') ? { complete: true } : {}),
     ...(searchable ? {} : { searched: false }),
   };
+}
+
+// Everyone in a round, as [{ bib, name }]: from its heat list, or, once that is gone, from its
+// results. The website shows no heat lists after an event (its wall closes and leads to the
+// results), but the results name everyone who danced the round, partners included.
+async function roundEntries(eventId, round) {
+  try {
+    return heatListEntries(await dataSource().heatList(eventId, round.id));
+  } catch (error) {
+    if (error.kind !== 'notListed' || !round.results_published) throw error;
+    const result = await dataSource().roundResult(eventId, round.id);
+    return (result?.lists || []).flatMap((list) => list.rows || [])
+      .flatMap((row) => [row.dancer, row.partner].filter((person) => person?.fullname))
+      .map((person) => ({ bib: person.bib, name: person.fullname }));
+  }
 }
 
 // Rounds whose results page could not be loaded this time keep the result cached last time.
@@ -1667,7 +1684,7 @@ function renderRosterStatus() {
     copy = `${count} competitor${count === 1 ? '' : 's'}${events.length > 1 ? ` at ${loaded.length === 1 ? eventTitleOf(loaded[0]) : `${loaded.length} events`}` : ''} · loaded ${formatTime(oldest)}`;
     copy += partialRosterText(loaded, events.length > 1, 'are included', 'no one is listed until they are');
     // A list read without a search has only the start lists that are out, which can be some of them.
-    if (loaded.some((event) => event.roster.searched === false && !event.roster.partial)) copy += ' Someone missing? They show up once their start lists are out.';
+    if (loaded.some((event) => event.roster.searched === false && !event.roster.partial && !event.roster.complete)) copy += ' Someone missing? They show up once their start lists are out.';
     if (missing.length) copy += ` Reload to add ${missing.map(eventTitleOf).join(' and ')}.`;
   } else {
     copy = `Load everyone's name and bib from scoring.dance to search by name${events.length > 1 ? ' at all your events' : ''}.`;
