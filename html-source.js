@@ -5,8 +5,9 @@
 //
 // Which pages answer what:
 //   events()         /enUS/ (current and upcoming events) and /enUS/recent (past ones)
-//   rounds()         /events/<id>/wall (the round list), each round's /wall/<round>.html (heats),
-//                    /results/ (what is published) and /wall/schedule?act=getdatajson (times)
+//   rounds()         /events/<id>/wall (the round list), /results/ (what is published), the
+//                    /wall/<round>.html of each round not published yet (heats) and
+//                    /wall/schedule?act=getdatajson (times)
 //   participant()    /events/<id>/wall?q=<bib> (the competitor card)
 //   roundResult()    /events/<id>/results/<round>.html
 //   heatList()       /events/<id>/wall/<round>.html
@@ -16,7 +17,12 @@
 // also works through a proxy that follows the redirect without saying so.
 //
 // The site sits behind Cloudflare, which keeps wall pages for up to 2 minutes and results pages
-// for up to 10 (the API's answers are never cached), so what this source reads can lag that much.
+// for up to 10, so what this source reads can lag that much. Each page carries a Last-Modified
+// date, so the browser asks with it (see request) and a page it already has costs no download.
+//
+// Data use: a page is 9–12 KB where the API's answer is 1–3 KB, so this source keeps what can't
+// change (published results, rounds' heat counts) and skips what it doesn't need (the heat lists
+// of rounds whose results are out).
 
 // Long enough for a slow phone connection at a crowded venue, short enough that a request the
 // network swallowed doesn't leave the app "Refreshing…" for good.
@@ -129,11 +135,13 @@ class HtmlSource extends DataSource {
     // though the API lists them all from the start.
     const rounds = siteRoundLinks(doc, eventId, 'wall');
     const hasResults = [...doc.querySelectorAll('#wallnav a[href]')].some((link) => /\/results\/?$/.test(link.getAttribute('href')));
-    const [schedule, published, ...infos] = await Promise.all([
-      this.schedule(eventId),
-      hasResults ? this.publishedRounds(eventId) : new Set(),
-      ...rounds.map((round) => this.roundInfo(eventId, round.id)),
-    ]);
+    // A round the results index lists needs no heat list page: the app only wants to know that
+    // it has heats or results. The wall doesn't say which rounds have results, so the index is
+    // read first, and only the other rounds' pages after it.
+    const scheduleRequest = this.schedule(eventId);
+    const published = hasResults ? await this.publishedRounds(eventId) : new Set();
+    const infos = await Promise.all(rounds.map((round) => (published.has(round.id) ? this.publishedRoundInfo(eventId, round.id) : this.roundInfo(eventId, round.id))));
+    const schedule = await scheduleRequest;
     const starts = schedule?.some((entry) => entry.time) ? siteScheduleStarts(schedule, await this.eventTimeZone(eventId)) : new Map();
     const statuses = new Map((schedule || []).map((entry) => [siteNameKey(entry.name), String(entry.status)]));
     return rounds.map((round, index) => {
@@ -172,6 +180,14 @@ class HtmlSource extends DataSource {
     const info = { heats: list.heats ? list.num_heats : null, published: list.published || Boolean(known?.published) };
     this.roundInfos.set(key, info);
     if (info.published && list.heats) this.publishedLists.set(key, list.result);
+    return { ...info };
+  }
+
+  // A round whose results are out, without reading its heat list: its heats as far as known.
+  publishedRoundInfo(eventId, roundId) {
+    const key = `${eventId}/${roundId}`;
+    const info = { heats: this.roundInfos.get(key)?.heats ?? null, published: true };
+    this.roundInfos.set(key, info);
     return { ...info };
   }
 
@@ -438,7 +454,10 @@ class HtmlSource extends DataSource {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      const response = await this.fetchPage(this.pageUrl(path), { cache: 'no-store', signal: controller.signal });
+      // `no-cache`: the browser asks every time, with the Last-Modified date of the copy it has,
+      // and the site sends nothing again if the page hasn't changed. Not the default mode: the
+      // pages allow serving a stale copy for years (stale-while-revalidate).
+      const response = await this.fetchPage(this.pageUrl(path), { cache: 'no-cache', signal: controller.signal });
       const text = await response.text();
       return { status: response.status, ok: response.ok, text };
     } catch {

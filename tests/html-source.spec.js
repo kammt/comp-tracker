@@ -114,22 +114,35 @@ test('lists an event\'s rounds with heats, published results and the start times
   // Event 474 hides most start times; the pages only know the others.
   const expected = api('rounds.list-474').map(roundFields);
   expect(value).toEqual(expected);
-  // The wall, the schedule, the results index, every round's heat list once, and the event
-  // lists for the event's time zone (a past event's is on the second; the app has usually read
-  // both already, for its event list).
-  expect(requests).toHaveLength(5 + expected.length);
-  expect(requests).toEqual(expect.arrayContaining(['enUS/events/474/wall', 'enUS/events/474/wall/schedule?act=getdatajson', 'enUS/events/474/results/', 'enUS/', 'enUS/recent', 'enUS/events/474/wall/7571.html']));
+  // The wall, the schedule, the results index and the event lists for the event's time zone (a
+  // past event's is on the second; the app has usually read both already, for its event list).
+  // Every round's results are out, so no heat list is read.
+  expect(requests.sort()).toEqual(['enUS/', 'enUS/events/474/results/', 'enUS/events/474/wall', 'enUS/events/474/wall/schedule?act=getdatajson', 'enUS/recent']);
 
-  // Once a round's results are out, its heat list doesn't change: a later refresh (once the
-  // pages it read have gone stale) only reads the wall, the schedule and the results index.
+  // A later refresh (once the pages it read have gone stale) reads the same pages again.
   await page.evaluate(() => window.source.pages.clear());
   const again = await call(page, 'rounds', '474');
   expect(again.value).toEqual(expected);
   expect(again.requests.sort()).toEqual(['enUS/events/474/results/', 'enUS/events/474/wall', 'enUS/events/474/wall/schedule?act=getdatajson']);
-  // The heat lists read for the round list are the ones asked for later.
+  // A published round's heat list is read when asked for, and only once: it can't change any more.
   const list = await call(page, 'heatList', '474', '7571');
-  expect(list.requests).toEqual([]);
+  expect(list.requests).toEqual(['enUS/events/474/wall/7571.html']);
   expect(heatListFields(list.value)).toEqual(heatListFields(api('round.marshlist-7571')));
+  await page.evaluate(() => window.source.pages.clear());
+  expect((await call(page, 'heatList', '474', '7571')).requests).toEqual([]);
+});
+
+test('reads the heat lists of rounds whose results aren\'t out, and each one\'s heats once', async ({ page }) => {
+  // Without the results index (as before an event's first results), every round's heat list
+  // tells whether it has heats.
+  await setUp(page, { 'enUS/events/474/results/': { status: 404, body: fixture(NOT_FOUND_PAGE) } });
+  const { value, requests } = await call(page, 'rounds', '474');
+  expect(requests.filter((url) => /\/wall\/\d+\.html$/.test(url))).toHaveLength(value.length);
+  expect(value.find((round) => round.id === '7571').heats).toBe(api('rounds.list-474').find((round) => round.id === '7571').heats);
+  // Once a round's heats are known, its heat list isn't read for the round list again.
+  await page.evaluate(() => window.source.pages.clear());
+  const again = await call(page, 'rounds', '474');
+  expect(again.requests.filter((url) => /\/wall\/\d+\.html$/.test(url))).toEqual([]);
 });
 
 test('leaves start times out when the schedule can\'t be read, and stops asking for it', async ({ page }) => {
@@ -247,7 +260,7 @@ test('reads a closed event from its results', async ({ page }) => {
   expect(proxied).toEqual({ ids: ['7569', '7570', '7571', '7572', '7573'], requests: 1 });
 });
 
-test('asks through a proxy, without the browser\'s cache', async ({ page }) => {
+test('asks through a proxy, checking the browser\'s copy with the site', async ({ page }) => {
   await setUp(page);
   const urls = await page.evaluate(() => [
     window.makeSource({ proxy: 'https://api.allorigins.win/raw?url=' }).pageUrl('enUS/events/474/wall?q=83'),
@@ -263,7 +276,7 @@ test('asks through a proxy, without the browser\'s cache', async ({ page }) => {
   });
   expect(rounds).toBe(2);
   const requests = await page.evaluate(() => window.requests);
-  expect(requests).toEqual([{ url: 'https://proxy.test/get?url=https%3A%2F%2Fscoring.dance%2FenUS%2Fevents%2F474%2Fwall%3Fq%3D83', cache: 'no-store' }]);
+  expect(requests).toEqual([{ url: 'https://proxy.test/get?url=https%3A%2F%2Fscoring.dance%2FenUS%2Fevents%2F474%2Fwall%3Fq%3D83', cache: 'no-cache' }]);
 });
 
 test('gives up on a page that takes too long, or doesn\'t come', async ({ page }) => {

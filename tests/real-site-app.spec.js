@@ -3,7 +3,7 @@
 // it does for anyone. It follows the same people at event 474 (Berlin Swing Revolution 2026, over,
 // but its wall still open in December 2026) twice, from the website and from the API at a custom
 // address, and both have to show the same. Event 467 (Winter White 2026), whose wall has closed,
-// gets the same. It sends about 170 requests to scoring.dance and one to RapidAPI, so it only
+// gets the same. It sends about 120 requests to scoring.dance and one to RapidAPI, so it only
 // runs when asked to:
 //
 //   REAL_SITE=1 [REAL_SITE_API_URL=<the API's address>] npx playwright test tests/real-site-app.spec.js

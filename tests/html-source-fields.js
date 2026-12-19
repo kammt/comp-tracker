@@ -47,7 +47,9 @@ export function roundFields(round) {
     id: round.id,
     name: round.name,
     start: round.start && !round.start.hidden ? round.start : null,
-    heats: round.heats,
+    // The website source doesn't read the heat list of a round whose results are out (the app
+    // only needs to know it has heats or results), so it doesn't know how many it had.
+    heats: round.results_published ? null : round.heats,
     results_published: round.results_published,
     status: round.status,
   };

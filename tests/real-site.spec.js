@@ -76,10 +76,10 @@ test('reads event 474 and event 467 as the API gives them', async ({ page, reque
     expect(result.requests).toHaveLength(1);
   }
 
-  // Read for the round list already.
+  // Not read for the round list (its results are out), so read now.
   const list = await call(page, 'heatList', '474', '7571');
   expect(heatListFields(list.value)).toEqual(heatListFields(await apiResult(request, 'round.marshlist', { round: 7571 })));
-  expect(list.requests).toEqual([]);
+  expect(list.requests).toHaveLength(1);
 
   // Event 467: its wall has closed, so the rounds come from its results (only those with
   // results), and a Strictly prelim and final, whose partners have no bib.

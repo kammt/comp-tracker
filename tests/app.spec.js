@@ -26,11 +26,14 @@ function useDataSource(page, settings, apiUrl = null) {
   }, { settings, apiUrl });
 }
 
-// The website source keeps the pages it read in the last few seconds (SITE_PAGE_MEMO_MS in
-// html-source.js), so a refresh right after another asks for nothing. This lets the time pass.
+// Both sources keep what they read in the last few seconds (SITE_PAGE_MEMO_MS in html-source.js,
+// API_MEMO_MS in data-source.js), so a refresh right after another asks for nothing. This lets
+// the time pass.
 function forgetRecentPages(page) {
   return page.evaluate(() => {
-    if (typeof currentDataSource !== 'undefined') currentDataSource?.pages?.clear();
+    if (typeof currentDataSource === 'undefined') return;
+    currentDataSource?.pages?.clear();
+    currentDataSource?.answers?.clear();
   }).catch(() => {});
 }
 
@@ -575,11 +578,11 @@ test('keeps what it knew of a follower whose leader dances twice when a list can
   await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
   await expect(card_).not.toHaveClass(/is-changed/);
   await expect(page.locator('#status-banner')).toContainText('could not be checked');
+  // Both sources keep results once read, so the prelim's aren't read again at all.
   if (source === 'api') {
     expect(requests.filter((request) => request === 'round.marshlist.json?round=202')).toHaveLength(1);
-    expect(requests.filter((request) => request === 'round.result.json?round=201')).toHaveLength(1);
+    expect(requests.filter((request) => request === 'round.result.json?round=201')).toHaveLength(0);
   } else {
-    // The website source keeps results once read, so the prelim's aren't read again at all.
     expect(requests.filter((request) => request === 'wall/202.html')).toHaveLength(1);
     expect(requests.filter((request) => request === 'results/201.html')).toHaveLength(0);
   }
@@ -618,6 +621,33 @@ test('stays gentle on scoring.dance when refreshing', async ({ page, source }) =
     // aren't out yet, to see whether they are. The Routines list, still private, is one of them.
     expect(requests.filter(Boolean).sort()).toEqual(['wall', 'wall/102.html', 'wall/201.html', 'wall/202.html', 'wall/301.html', 'wall?q=1']);
   }
+});
+
+test('asks scoring.dance for nothing twice in one go', async ({ page, setMock }) => {
+  // Home's event list is the one "Find event" looks the event up in.
+  const requests = [];
+  page.on('request', (request) => { if (/\/mock\//.test(request.url()) && !/\/state$/.test(request.url())) requests.push(new URL(request.url()).pathname + new URL(request.url()).search); });
+  await setMock({ resultsReleased: true });
+  await page.goto('/');
+  await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
+  await page.locator('#event-id').fill('393');
+  await page.getByRole('button', { name: 'Find event' }).click();
+  await expect(page.locator('#event-preview-title')).toHaveText('Mock Swing Open 2026');
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await addByBib(page, '1');
+  await expect(card(page, 'Ada Lovelace').locator('.round-result').first()).toBeVisible();
+  expect(requests.filter((url) => /events\.list|\/site\/enUS\/(recent)?$/.test(url)).length).toBeGreaterThan(0);
+  const twice = (list) => list.filter((url, index) => list.indexOf(url) !== index);
+  expect(twice(requests.filter((url) => /events\.list|\/site\/enUS\/(recent)?$/.test(url)))).toEqual([]);
+
+  // A refresh checks whether the event withholds its results by reading one round's, which it
+  // then shows too. Results don't change once out, so neither source reads any again.
+  requests.length = 0;
+  await forgetRecentPages(page);
+  await refresh(page);
+  await expect(card(page, 'Ada Lovelace').locator('.round-result').first()).toBeVisible();
+  expect(requests.filter((url) => /round\.result|\/results\/\d+\.html/.test(url))).toEqual([]);
+  expect(twice(requests)).toEqual([]);
 });
 
 test('finds a couple competition added during the event', async ({ page, setMock }) => {

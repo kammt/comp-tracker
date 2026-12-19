@@ -67,6 +67,12 @@ const RAPIDAPI_HOST = 'scoring-dance.p.rapidapi.com';
 // Long enough for a slow phone connection at a crowded venue, short enough that a request the
 // network swallowed doesn't leave the app "Refreshing…" for good.
 const API_TIMEOUT_MS = 15000;
+// As HtmlSource does with its pages: one refresh can ask the same thing twice (the round list's
+// check of whether results are withheld reads a round's results, which the refresh then reads
+// again), and opening an event looks it up in the event list Home just loaded. Within this long
+// they share one answer.
+const API_MEMO_MS = 5000;
+const API_EVENTS_MEMO_MS = 60000;
 
 // scoring.dance's own errors, as `err.id`. They can come with HTTP 200; RapidAPI documents them
 // with an HTTP status as well (see API_ERROR_STATUSES).
@@ -87,10 +93,14 @@ class ApiSource extends DataSource {
     // The plan's request allowance as of the last answer, for Settings to show; null until an
     // answer said so.
     this.rateLimit = null;
+    // URL → { expires, promise } (see get)
+    this.answers = new Map();
+    // round id → the promise of its results, kept for good (see roundResult).
+    this.results = new Map();
   }
 
   events() {
-    return this.get('events.list', { limit: 1000 });
+    return this.get('events.list', { limit: 1000 }, API_EVENTS_MEMO_MS);
   }
 
   rounds(eventId) {
@@ -101,9 +111,17 @@ class ApiSource extends DataSource {
     return this.get('participant.info', { event: eventId, bib });
   }
 
-  // Round IDs are unique across scoring.dance, so the API doesn't need the event.
+  // Round IDs are unique across scoring.dance, so the API doesn't need the event. Results don't
+  // change once they are out, so each round's are asked for once (as HtmlSource does); a failure
+  // (not published yet, say) is asked for again next time.
   roundResult(eventId, roundId) {
-    return this.get('round.result', { round: roundId });
+    const key = String(roundId);
+    if (!this.results.has(key)) {
+      const promise = this.get('round.result', { round: roundId });
+      this.results.set(key, promise);
+      promise.catch(() => { if (this.results.get(key) === promise) this.results.delete(key); });
+    }
+    return this.results.get(key).then((result) => structuredClone(result));
   }
 
   heatList(eventId, roundId) {
@@ -114,7 +132,26 @@ class ApiSource extends DataSource {
     return this.get('participant.search', { event: eventId, q, limit });
   }
 
-  async get(method, params) {
+  // A call's `result`. Within `memoMs` of an answer (and while one is on its way) the same call
+  // gets the same answer, each caller its own copy; a failure is forgotten at once.
+  get(method, params, memoMs = API_MEMO_MS) {
+    const url = `${this.baseUrl}${method}.json?${new URLSearchParams(params)}`;
+    const now = Date.now();
+    this.answers.forEach((entry, key) => { if (entry.expires <= now) this.answers.delete(key); });
+    let entry = this.answers.get(url);
+    if (!entry) {
+      entry = { expires: Infinity, promise: this.request(url) };
+      this.answers.set(url, entry);
+      const known = entry;
+      entry.promise.then(
+        () => { known.expires = Date.now() + memoMs; },
+        () => { if (this.answers.get(url) === known) this.answers.delete(url); },
+      );
+    }
+    return entry.promise.then((result) => structuredClone(result));
+  }
+
+  async request(url) {
     // RapidAPI turns every request without a key away, so don't spend one finding that out.
     if (!this.custom && !this.key) throw dataSourceError('auth', 'Add your API key in Settings.');
     // Only RapidAPI wants these. Any extra header makes the browser ask a custom endpoint first
@@ -125,7 +162,9 @@ class ApiSource extends DataSource {
     let response;
     let body;
     try {
-      response = await fetch(`${this.baseUrl}${method}.json?${new URLSearchParams(params)}`, { cache: 'no-store', headers, signal: controller.signal });
+      // `no-cache`: the browser asks every time, but for an answer it still has (results carry a
+      // Last-Modified date) the server can say "not modified" and send nothing again.
+      response = await fetch(url, { cache: 'no-cache', headers, signal: controller.signal });
       this.noteRateLimit(response.headers);
       // An error page from a proxy or gateway is no JSON; its status still says what happened.
       // A timeout while the body arrives is still a timeout, though.
