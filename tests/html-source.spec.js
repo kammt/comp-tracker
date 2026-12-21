@@ -1,7 +1,8 @@
 // HtmlSource (html-source.js) against copies of scoring.dance's pages, compared with what the
 // scoring.dance API answered for the same rounds at the same time. Both were saved on
-// 2026-12-16 under tests/fixtures/scoring-dance: site/ holds the pages (trimmed of scripts,
-// styles and other events), api/ the API's full responses.
+// 2026-12-16 (event 476's round list, competitors and Chocolate contest on 2026-12-21) under
+// tests/fixtures/scoring-dance: site/ holds the pages (trimmed of scripts, styles and other
+// events), api/ the API's full responses.
 //
 // The pages are served from https://scoring.dance/ itself, by intercepting the browser's
 // requests, so HtmlSource runs as in the app; `fetch` only records what it asks for.
@@ -145,6 +146,22 @@ test('reads the heat lists of rounds whose results aren\'t out, and each one\'s 
   expect(again.requests.filter((url) => /\/wall\/\d+\.html$/.test(url))).toEqual([]);
 });
 
+test('lists rounds that have results but never had a heat list on the wall', async ({ page }) => {
+  // Saved on 2026-12-21, the day after event 476: its Chocolate contest Semis semi (7680) and
+  // final (7681) were scored without heat lists, so only the results index links them.
+  await setUp(page);
+  const { value, requests } = await call(page, 'rounds', '476');
+  // The wall doesn't list a round before it has a heat list, the API does (7626, never danced).
+  const expected = api('rounds.list-476').filter((round) => round.id !== '7626').map(roundFields);
+  expect(value.map((round) => round.id)).toEqual(expected.map((round) => round.id));
+  // Only these two: the event trips up the website source elsewhere. Two rounds each share a
+  // name (7668 and 7680, 7625 and 7626), so the schedule's times get mixed up between them, and
+  // 7668's page says "Heat 1 of 2" but lists one heat.
+  expect(value.filter((round) => ['7680', '7681'].includes(round.id))).toEqual(expected.filter((round) => ['7680', '7681'].includes(round.id)));
+  expect(requests).not.toContain('enUS/events/476/wall/7680.html');
+  expect(requests).not.toContain('enUS/events/476/wall/7681.html');
+});
+
 test('leaves start times out when the schedule can\'t be read, and stops asking for it', async ({ page }) => {
   await setUp(page, { 'enUS/events/474/wall/schedule?act=getdatajson': { status: 200, body: fixture('site/enUS/events/474/wall/schedule.json'), cors: false } });
   const expected = api('rounds.list-474').map((round) => ({ ...roundFields(round), start: null }));
@@ -176,6 +193,25 @@ test('reads a competitor card as the API\'s participant info', async ({ page }) 
   // Bib 53 dances History Jack&Jill with a partner of their choosing.
   const { value } = await call(page, 'participant', '474', '53');
   expect(value.competitions.find((competition) => competition.name === 'History Jack&Jill').partner_name).toBe('Leonie Schwan');
+});
+
+test('finds a competitor in the rounds that had no heat list from their results', async ({ page }) => {
+  // Event 476's card shows the Chocolate contest Semis semi (7680) and final (7681) in grey and
+  // without a link, as if still to come, though bib 100 danced both (see the rounds test above).
+  await setUp(page);
+  const { value, requests } = await call(page, 'participant', '476', '100');
+  // Without a heat list, which heats they were in is unknown.
+  const expected = api('participant.info-476-100');
+  expected.competitions.forEach((competition) => competition.rounds.forEach((round) => {
+    if (round.id === 7680 || round.id === 7681) round.heats = [];
+  }));
+  expect(participantFields(value)).toEqual(participantFields(expected));
+  expect(requests.sort()).toEqual(['enUS/events/476/results/', 'enUS/events/476/results/7680.html', 'enUS/events/476/results/7681.html', 'enUS/events/476/wall?q=100']);
+
+  // Bib 133 entered the Semis but danced neither. The results are read once for everyone.
+  const other = await call(page, 'participant', '476', '133');
+  expect(participantFields(other.value)).toEqual(participantFields(api('participant.info-476-133')));
+  expect(other.requests).toEqual(['enUS/events/476/wall?q=133']);
 });
 
 test('reads results as the API gives them', async ({ page }) => {

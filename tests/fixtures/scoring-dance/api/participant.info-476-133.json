@@ -1,0 +1,117 @@
+{
+ "result": {
+  "pid": 95687,
+  "event_id": 476,
+  "bib": 133,
+  "prename": "Stéphane",
+  "lastname": "Godeau",
+  "name": "Stéphane Godeau",
+  "wsdc_id": 22740,
+  "country": "FRA",
+  "city": null,
+  "event": {
+   "id": 476,
+   "name": "Swiss Open WCS 2026"
+  },
+  "partner": null,
+  "dt_checkin": {
+   "unix": 1797605568,
+   "iso8601": "2026-12-18T15:52:48+01:00"
+  },
+  "competitions": [
+   {
+    "id": 3801,
+    "name": "Advanced Jack&Jill",
+    "role": "L",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7607,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3805,
+    "name": "Strictly Intermediate",
+    "role": "L",
+    "partner_name": "Kateryna Marushchko",
+    "rounds": [
+     {
+      "id": 7616,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3809,
+    "name": "Chocolate contest HighLeader LowFollower",
+    "role": "L",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7623,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1,
+       2
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3820,
+    "name": "Chocolate contest Semis",
+    "role": "L",
+    "partner_name": null,
+    "rounds": []
+   }
+  ]
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.00492095947265625,
+ "timestamp": {
+  "unix": 1797816624.161327,
+  "iso8601": "2026-12-21T01:30:24+00:00"
+ },
+ "request": {
+  "event": "476",
+  "bib": "133",
+  "_namespace": "participant",
+  "_method": "info",
+  "_format": "json"
+ }
+}

@@ -1,0 +1,209 @@
+{
+ "result": {
+  "pid": 95632,
+  "event_id": 476,
+  "bib": 100,
+  "prename": "Léo",
+  "lastname": "Lorenzo",
+  "name": "Léo Lorenzo",
+  "wsdc_id": 14563,
+  "country": "FRA",
+  "city": "",
+  "event": {
+   "id": 476,
+   "name": "Swiss Open WCS 2026"
+  },
+  "partner": null,
+  "dt_checkin": {
+   "unix": 1797603052,
+   "iso8601": "2026-12-18T15:10:52+01:00"
+  },
+  "competitions": [
+   {
+    "id": 3802,
+    "name": "All-Stars Jack&Jill",
+    "role": "F",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7609,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1,
+       2
+      ]
+     },
+     {
+      "id": 7610,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3806,
+    "name": "Strictly Advanced / All-Stars / Champions",
+    "role": "L",
+    "partner_name": "Liel Shimonov",
+    "rounds": [
+     {
+      "id": 7617,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     },
+     {
+      "id": 7618,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3809,
+    "name": "Chocolate contest HighLeader LowFollower",
+    "role": "L",
+    "partner_name": null,
+    "rounds": [
+     {
+      "id": 7623,
+      "type": "prelim",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1,
+       2
+      ]
+     }
+    ]
+   },
+   {
+    "id": 3820,
+    "name": "Chocolate contest Semis",
+    "role": "L",
+    "partner_name": "Shelley Cook",
+    "rounds": [
+     {
+      "id": 7668,
+      "type": "semi",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     },
+     {
+      "id": 7669,
+      "type": "quarter",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": true,
+      "heats": [
+       1
+      ]
+     },
+     {
+      "id": 7680,
+      "type": "semi",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": false,
+      "heats": [
+       1
+      ]
+     },
+     {
+      "id": 7681,
+      "type": "final",
+      "status": {
+       "id": 99,
+       "name": "finished"
+      },
+      "is_canceled": false,
+      "is_in": true,
+      "has_started": true,
+      "is_published": false,
+      "heats": [
+       1
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.0033180713653564453,
+ "timestamp": {
+  "unix": 1797816624.044664,
+  "iso8601": "2026-12-21T01:30:24+00:00"
+ },
+ "request": {
+  "event": "476",
+  "bib": "100",
+  "_namespace": "participant",
+  "_method": "info",
+  "_format": "json"
+ }
+}

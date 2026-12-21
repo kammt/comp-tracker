@@ -1,0 +1,228 @@
+{
+ "result": {
+  "event": {
+   "id": "476",
+   "name": "Swiss Open WCS 2026"
+  },
+  "is_classicjnj": true,
+  "is_jnj": false,
+  "is_strictly": false,
+  "is_team": false,
+  "is_final": true,
+  "round": {
+   "type": "final"
+  },
+  "comp_type": 7,
+  "name": "Chocolate Contest final",
+  "lists": [
+   {
+    "judges": [
+     {
+      "name": {
+       "long": "Christelle Antenucci",
+       "short": "CA"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Coleen Man",
+       "short": "CM"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Pascal Choisnet",
+       "short": "PC"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Stephanie Larue",
+       "short": "SL"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Virginie Massart",
+       "short": "VM"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Paul Warden",
+       "short": "PW"
+      },
+      "cj": true,
+      "ignored": false
+     }
+    ],
+    "rows": [
+     {
+      "dancer": {
+       "bib": "150",
+       "fullname": "Jess Vachet",
+       "wsdc": {
+        "id": "27108"
+       }
+      },
+      "partner": {
+       "bib": "248",
+       "fullname": "Gal Kashi",
+       "wsdc": {
+        "id": "17734"
+       }
+      },
+      "places": [
+       "1",
+       "2",
+       "1",
+       "1",
+       "2",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 1,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "155",
+       "fullname": "Vivien Meublat",
+       "wsdc": {
+        "id": "9398"
+       }
+      },
+      "partner": {
+       "bib": "256",
+       "fullname": "Helen Assayag",
+       "wsdc": {
+        "id": "25809"
+       }
+      },
+      "places": [
+       "2",
+       "1",
+       "2",
+       "2",
+       "1",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 2,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "100",
+       "fullname": "Léo Lorenzo",
+       "wsdc": {
+        "id": "14563"
+       }
+      },
+      "partner": {
+       "bib": "216",
+       "fullname": "Shelley Cook",
+       "wsdc": {
+        "id": "26739"
+       }
+      },
+      "places": [
+       "3",
+       "3",
+       "3",
+       "3",
+       "3",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 3,
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "121",
+       "fullname": "Thorsten Fackelmann",
+       "wsdc": {
+        "id": "28923"
+       }
+      },
+      "partner": {
+       "bib": "235",
+       "fullname": "Delphine Asselineau",
+       "wsdc": {
+        "id": "10044"
+       }
+      },
+      "places": [
+       "4",
+       "4",
+       "4",
+       "4",
+       "4",
+       null
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 4,
+      "scratched": false
+     }
+    ]
+   }
+  ],
+  "timestamp": {
+   "string": "2026-12-20 18:48:52"
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.002151012420654297,
+ "timestamp": {
+  "unix": 1797816624.424825,
+  "iso8601": "2026-12-21T01:30:24+00:00"
+ },
+ "request": {
+  "round": "7681",
+  "_namespace": "round",
+  "_method": "result",
+  "_format": "json"
+ }
+}

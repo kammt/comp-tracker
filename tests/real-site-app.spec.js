@@ -1,10 +1,11 @@
 // The app itself against the real scoring.dance. The app's files come from the mock server, but
 // nothing points the app anywhere else (no COMPTRACKER_* addresses), so it reads scoring.dance as
-// it does for anyone. It follows the same people at event 474 (Berlin Swing Revolution 2026, over,
-// but its wall still open in December 2026) twice, from the website and from the API at a custom
-// address, and both have to show the same. Event 467 (Winter White 2026), whose wall has closed,
-// gets the same. It sends about 120 requests to scoring.dance and one to RapidAPI, so it only
-// runs when asked to:
+// it does for anyone. It follows the same people at event 474 (Berlin Swing Revolution 2026, its
+// wall open until December 2026) twice, from the website and from the API at a custom address,
+// and both have to show the same (but for heats, once the wall has closed). Event 467 (Winter
+// White 2026), whose wall has closed, and event 476 (Swiss Open WCS 2026), with rounds that had no
+// heat list, get the same. It sends about 160 requests to scoring.dance and one to RapidAPI, so
+// it only runs when asked to:
 //
 //   REAL_SITE=1 [REAL_SITE_API_URL=<the API's address>] npx playwright test tests/real-site-app.spec.js
 //
@@ -22,6 +23,13 @@ const MODES = API_URL ? ['html', 'api'] : ['html'];
 // The real pages can take a while, and the app reads several for each person.
 const SLOW = { timeout: 45000 };
 
+// Whether scoring.dance has closed an event's wall: then the website source can't tell heats any
+// more (see html-source.js).
+async function wallClosed(request, eventId) {
+  const response = await request.get(`https://scoring.dance/enUS/events/${eventId}/wall`, { maxRedirects: 0 });
+  return response.status() >= 300 && response.status() < 400;
+}
+
 function card(page, name) {
   return page.locator('#results .participant').filter({ hasText: name });
 }
@@ -33,10 +41,12 @@ function competition(cardLocator, name) {
 // Chooses where the app reads scoring.dance in Settings, as someone using it would.
 async function chooseSource(page, mode) {
   await page.goto('/#settings');
+  // By title: the API's description mentions the website too.
+  const choice = (title) => page.locator('.settings-choice', { has: page.locator('.settings-row-title', { hasText: new RegExp(`^${title}$`) }) });
   if (mode === 'html') {
-    await page.locator('.settings-choice', { hasText: 'Website' }).click();
+    await choice('Website').click();
   } else {
-    await page.locator('.settings-choice', { hasText: 'scoring.dance API' }).click();
+    await choice('scoring.dance API').click();
     await page.getByText('Advanced').click();
     await page.locator('#api-url').fill(API_URL);
     await page.locator('#api-url').blur();
@@ -129,7 +139,8 @@ test.beforeEach(async ({ page }, testInfo) => {
 const seen = {};
 
 for (const mode of MODES) {
-  test(`follows people at event 474 from the ${mode === 'html' ? 'website' : 'API'}`, async ({ page }) => {
+  test(`follows people at event 474 from the ${mode === 'html' ? 'website' : 'API'}`, async ({ page, request }) => {
+    const closed = await wallClosed(request, 474);
     await chooseSource(page, mode);
     await openEventById(page, '474', 'Berlin Swing Revolution 2026');
     // Karolina (83) follows in the Novice Jack&Jill and leads in the Newcomer's; Janine (61) won
@@ -138,27 +149,28 @@ for (const mode of MODES) {
     await refresh(page);
     await expect(page.locator('#status-banner')).toBeHidden();
 
-    // Heats come from the competitor cards on the wall; once 474's wall closes too, the website
-    // can't tell them any more (see event 467 below).
+    // Heats come from the competitor cards on the wall; once 474's wall has closed (it had by
+    // December 21), the website can't tell them any more (see event 467 below).
+    const heats = (text) => (closed && mode === 'html' && /^Heat\b/.test(text) ? 'In' : text);
     const karolina = card(page, 'Karolina Jozefowicz');
     const novice = competition(karolina, 'Novice Jack&Jill');
     await expect(novice.locator('.meta-line')).toHaveText('Follower');
     await expect(novice.locator('.round-row-name')).toHaveText(['prelim', 'semi', 'final']);
-    await expect(novice.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out', 'Out']);
+    await expect(novice.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out', 'Out'].map(heats));
     await expect(novice.locator('.round-row', { hasText: 'prelim' }).locator('.round-result')).toHaveText('No CB · Σ20');
     const newcomer = competition(karolina, 'Newcomer Jack&Jill');
     await expect(newcomer.locator('.meta-line')).toHaveText('Leader');
-    await expect(newcomer.locator('.round-row-detail')).toHaveText(['Heat 1, 2', 'Heat 1']);
+    await expect(newcomer.locator('.round-row-detail')).toHaveText(['Heat 1, 2', 'Heat 1'].map(heats));
     await expect(newcomer.locator('.comp-progress')).toHaveText('final3rd of 5');
     await expect(competition(card(page, 'Janine Schlaak'), 'Novice Jack&Jill').locator('.comp-progress')).toHaveText('final1st of 10');
-    seen[mode] = { cards: await cards(page, '#results') };
+    seen[mode] = { cards: await cards(page, '#results', { heatsAsIn: closed }) };
 
     // The judges' scores, with the partner each finalist danced with.
     await page.locator('#show-results-button').click();
     const scores = page.locator('#results-list');
     await expect(competition(scores.locator('.participant', { hasText: 'Karolina Jozefowicz' }), 'Newcomer Jack&Jill').locator('.meta-line')).toHaveText('Leader · with Stephanie Buljugic');
     await expect(scores.locator('.judge-mark').first()).toBeVisible();
-    seen[mode].scores = await cards(page, '#results-list');
+    seen[mode].scores = await cards(page, '#results-list', { heatsAsIn: closed });
     await page.locator('#back-button').click();
 
     // All rounds (named "Results" once there are some): the event's rounds, a prelim's results
@@ -174,7 +186,7 @@ for (const mode of MODES) {
   });
 }
 
-test('shows event 474 the same from the website and from the API', async () => {
+test('shows event 474 the same from the website and from the API (but for heats, once its wall has closed)', async () => {
   test.skip(!API_URL, 'Set REAL_SITE_API_URL to compare with the API.');
   expect(seen.html, 'the website run').toBeTruthy();
   expect(seen.api, 'the API run').toBeTruthy();
@@ -230,6 +242,24 @@ test('shows event 467 the same from the website and from the API, but for heats'
   // the results.
   expect(Math.abs(competitorCounts.html - competitorCounts.api)).toBeLessThanOrEqual(5);
 });
+
+// Event 476's Chocolate contest Semis semi (7680) and final (7681) were scored without heat
+// lists, so the wall doesn't link them; Léo (100) danced both and came 3rd in the final.
+for (const mode of MODES) {
+  test(`follows someone through rounds that had no heat list at event 476, from the ${mode === 'html' ? 'website' : 'API'}`, async ({ page }) => {
+    await chooseSource(page, mode);
+    await openEventById(page, '476', 'Swiss Open WCS 2026');
+    await addByBib(page, '100');
+    await expect(page.locator('#status-banner')).toBeHidden();
+    const semis = competition(card(page, 'Léo Lorenzo'), 'Chocolate contest Semis');
+    await expect(semis.locator('.comp-progress')).toHaveText('final3rd of 4', SLOW);
+    await expect(semis.locator('.round-row-name')).toHaveText(['quarter', 'semi', 'semi', 'final']);
+    // Without a heat list, the website can't tell the heats of those two rounds. The cards aren't
+    // compared whole: the API gives this couple competition's followers a bib of their own, so
+    // the app takes it for a Jack&Jill, whose partners are drawn, and leaves Léo's partner out.
+    dump(`476 ${mode}`, await cards(page, '#results', { heatsAsIn: true }));
+  });
+}
 
 test('says so when RapidAPI does not accept the API key', async ({ page }) => {
   await page.goto('/#settings');

@@ -1,0 +1,296 @@
+{
+ "result": {
+  "event": {
+   "id": "476",
+   "name": "Swiss Open WCS 2026"
+  },
+  "is_classicjnj": true,
+  "is_jnj": false,
+  "is_strictly": false,
+  "is_team": false,
+  "is_final": false,
+  "round": {
+   "type": "semi"
+  },
+  "comp_type": 7,
+  "name": "Chocolate Contest semi",
+  "lists": [
+   {
+    "judges": [
+     {
+      "name": {
+       "long": "Christelle Antenucci",
+       "short": "CA"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Coleen Man",
+       "short": "CM"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Pascal Choisnet",
+       "short": "PC"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Paul Warden",
+       "short": "PW"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Stephanie Larue",
+       "short": "SL"
+      },
+      "cj": false,
+      "ignored": false
+     },
+     {
+      "name": {
+       "long": "Virginie Massart",
+       "short": "VM"
+      },
+      "cj": false,
+      "ignored": false
+     }
+    ],
+    "rows": [
+     {
+      "dancer": {
+       "bib": "100",
+       "fullname": "Léo Lorenzo",
+       "wsdc": {
+        "id": "14563"
+       }
+      },
+      "partner": {
+       "bib": "216",
+       "fullname": "Shelley Cook",
+       "wsdc": {
+        "id": "26739"
+       }
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES"
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "121",
+       "fullname": "Thorsten Fackelmann",
+       "wsdc": {
+        "id": "28923"
+       }
+      },
+      "partner": {
+       "bib": "235",
+       "fullname": "Delphine Asselineau",
+       "wsdc": {
+        "id": "10044"
+       }
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES"
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "150",
+       "fullname": "Jess Vachet",
+       "wsdc": {
+        "id": "27108"
+       }
+      },
+      "partner": {
+       "bib": "248",
+       "fullname": "Gal Kashi",
+       "wsdc": {
+        "id": "17734"
+       }
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES"
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "",
+      "scratched": false
+     },
+     {
+      "dancer": {
+       "bib": "155",
+       "fullname": "Vivien Meublat",
+       "wsdc": {
+        "id": "9398"
+       }
+      },
+      "partner": {
+       "bib": "256",
+       "fullname": "Helen Assayag",
+       "wsdc": {
+        "id": "25809"
+       }
+      },
+      "points": [
+       10,
+       10,
+       10,
+       10,
+       10,
+       10
+      ],
+      "prelimscores": [
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES",
+       "YES"
+      ],
+      "judgecomments": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "raws": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "total": 60,
+      "state": "",
+      "scratched": false
+     }
+    ]
+   }
+  ],
+  "timestamp": {
+   "string": "2026-12-20 18:45:51"
+  }
+ },
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.0021810531616210938,
+ "timestamp": {
+  "unix": 1797816624.296535,
+  "iso8601": "2026-12-21T01:30:24+00:00"
+ },
+ "request": {
+  "round": "7680",
+  "_namespace": "round",
+  "_method": "result",
+  "_format": "json"
+ }
+}

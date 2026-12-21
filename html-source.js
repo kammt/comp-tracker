@@ -5,10 +5,11 @@
 //
 // Which pages answer what:
 //   events()         /enUS/ (current and upcoming events) and /enUS/recent (past ones)
-//   rounds()         /events/<id>/wall (the round list), /results/ (what is published), the
-//                    /wall/<round>.html of each round not published yet (heats) and
-//                    /wall/schedule?act=getdatajson (times)
-//   participant()    /events/<id>/wall?q=<bib> (the competitor card)
+//   rounds()         /events/<id>/wall (the round list), /results/ (what is published, and
+//                    rounds that had no heat list), the /wall/<round>.html of each round not
+//                    published yet (heats) and /wall/schedule?act=getdatajson (times)
+//   participant()    /events/<id>/wall?q=<bib> (the competitor card), and the results of rounds
+//                    that had no heat list (see addResultsOnlyRounds)
 //   roundResult()    /events/<id>/results/<round>.html
 //   heatList()       /events/<id>/wall/<round>.html
 //   alternates()     /events/<id>/wall/<round>.html (its Alternates card; ApiSource asks here too)
@@ -134,13 +135,14 @@ class HtmlSource extends DataSource {
     }
     // An upcoming event's wall lists no rounds until its first heat lists are out (event 476),
     // though the API lists them all from the start.
-    const rounds = siteRoundLinks(doc, eventId, 'wall');
-    const hasResults = [...doc.querySelectorAll('#wallnav a[href]')].some((link) => /\/results\/?$/.test(link.getAttribute('href')));
+    const wallRounds = siteRoundLinks(doc, eventId, 'wall');
     // A round the results index lists needs no heat list page: the app only wants to know that
     // it has heats or results. The wall doesn't say which rounds have results, so the index is
     // read first, and only the other rounds' pages after it.
     const scheduleRequest = this.schedule(eventId);
-    const published = hasResults ? await this.publishedRounds(eventId) : new Set();
+    const index = siteHasResults(doc) ? await this.resultsIndex(eventId) : [];
+    const published = new Set(index.map((round) => round.id));
+    const rounds = siteMergeRounds(wallRounds, index);
     const infos = await Promise.all(rounds.map((round) => (published.has(round.id) ? this.publishedRoundInfo(eventId, round.id) : this.roundInfo(eventId, round.id))));
     const schedule = await scheduleRequest;
     const starts = schedule?.some((entry) => entry.time) ? siteScheduleStarts(schedule, await this.eventTimeZone(eventId)) : new Map();
@@ -192,13 +194,14 @@ class HtmlSource extends DataSource {
     return { ...info };
   }
 
-  // The round IDs the results index lists. The index only exists once some are out.
-  async publishedRounds(eventId) {
+  // The rounds the results index lists, as [{ id, name }]. The index only exists once some are
+  // out.
+  async resultsIndex(eventId) {
     try {
       const page = await this.load(siteEventPath(eventId, 'results/'));
-      return new Set(page.ok ? siteRoundLinks(siteDocument(page), eventId, 'results').map((round) => round.id) : []);
+      return page.ok ? siteRoundLinks(siteDocument(page), eventId, 'results') : [];
     } catch {
-      return new Set();
+      return [];
     }
   }
 
@@ -236,6 +239,8 @@ class HtmlSource extends DataSource {
     const body = card.querySelector('.card-body') || card;
     const nameHeader = [...body.querySelectorAll('th')].find((header) => /^name:?$/i.test(siteText(header)));
     const competitions = [];
+    // Competitions whose row has a round in grey, without a link (see addResultsOnlyRounds).
+    const unlinked = new Set();
     let competition = null;
     // A competition is its name in a <div class="mt-4">, then loose "Role: …" and "Partner: …"
     // lines, then a row with a column per round. A round the dancer is in is green with their
@@ -251,6 +256,7 @@ class HtmlSource extends DataSource {
         [...node.children].forEach((column) => {
           const link = column.querySelector('a[href*="/wall/"]');
           const id = (link?.getAttribute('href').match(/\/wall\/(\d+)\.html/) || [])[1];
+          if (!link && column.querySelector('.text-muted')) unlinked.add(competition);
           if (!id || !column.querySelector('.text-success')) return;
           const heats = [...column.querySelectorAll('.badge')].map((badge) => (siteText(badge).match(/heat\s*(\d+)/i) || [])[1]).filter(Boolean).map(Number);
           competition.rounds.push({ id: Number(id), type: siteText(link), is_canceled: false, is_in: true, heats });
@@ -263,8 +269,29 @@ class HtmlSource extends DataSource {
       if (role) competition.role = siteRole(role[1]);
       if (partner) competition.partner_name = partner[1];
     });
+    if (unlinked.size && siteHasResults(doc)) await this.addResultsOnlyRounds(eventId, bib, [...unlinked], siteRoundLinks(doc, eventId, 'wall'));
     const shownBib = (siteText(card.querySelector('.card-header')).match(/#\s*(\d+)/) || [])[1] || bib;
     return { bib: siteNumber(shownBib), name: nameHeader ? siteText(nameHeader.nextElementSibling) : '', competitions };
+  }
+
+  // A round can have results without ever having had a heat list on the wall (event 476's
+  // Chocolate contest Semis final). A competitor card shows such a round in grey, without a link,
+  // as it shows the rounds still to come, even to those who danced it. So for a competition with
+  // a grey round, its rounds that only the results index lists are looked up in their results
+  // (each read once; they don't change). Heats are unknown for them, as for a closed event.
+  async addResultsOnlyRounds(eventId, bib, competitions, wallRounds) {
+    const onWall = new Set(wallRounds.map((round) => round.id));
+    const index = (await this.resultsIndex(eventId)).filter((round) => !onWall.has(round.id));
+    await Promise.all(competitions.map(async (competition) => {
+      const key = siteNameKey(competition.name);
+      const rounds = index.filter((round) => siteNameKey(siteRoundParts(round.name).competition) === key);
+      const found = await Promise.all(rounds.map((round) => this.roundResult(eventId, round.id).then((result) => siteFindInResult(result, bib), () => null)));
+      const danced = rounds.filter((round, position) => found[position]);
+      if (!danced.length) return;
+      danced.forEach((round) => competition.rounds.push({ id: Number(round.id), type: siteRoundParts(round.name).type, is_canceled: false, is_in: true, heats: [] }));
+      // In the API's order, by ID.
+      competition.rounds.sort((a, b) => a.id - b.id);
+    }));
   }
 
   // A closed event has no competitor cards, so who danced what comes from the results: each
@@ -534,6 +561,24 @@ function siteRoundLinks(doc, eventId, kind) {
     if (id && !rounds.has(id)) rounds.set(id, { id, name: siteText(link) });
   });
   return [...rounds.values()];
+}
+
+// Whether an event's wall page links to its results, which it does once some are out.
+function siteHasResults(doc) {
+  return [...doc.querySelectorAll('#wallnav a[href]')].some((link) => /\/results\/?$/.test(link.getAttribute('href')));
+}
+
+// The wall's rounds with those that only the results index lists (a round can have results
+// without a heat list, event 476's Chocolate contest Semis final), each put before the first wall
+// round with a higher ID: the API lists rounds by ID, and so does the wall, as far as seen.
+function siteMergeRounds(wallRounds, index) {
+  const merged = [...wallRounds];
+  const known = new Set(wallRounds.map((round) => round.id));
+  index.filter((round) => !known.has(round.id)).forEach((round) => {
+    const position = merged.findIndex((other) => Number(other.id) > Number(round.id));
+    merged.splice(position < 0 ? merged.length : position, 0, round);
+  });
+  return merged;
 }
 
 // "Novice Jack&Jill semi" → { competition: 'Novice Jack&Jill', type: 'semi' }

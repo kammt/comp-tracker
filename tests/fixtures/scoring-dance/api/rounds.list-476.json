@@ -1,0 +1,451 @@
+{
+ "result": [
+  {
+   "id": "7599",
+   "name": "Newcomer Jack&Jill prelim",
+   "start": {
+    "unix": 1797690000,
+    "iso8601": "2026-12-19T15:20:00+01:00",
+    "hidden": true
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "10",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7600",
+   "name": "Newcomer Jack&Jill final",
+   "start": {
+    "unix": 1797711900,
+    "iso8601": "2026-12-19T21:25:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7601",
+   "name": "Novice Jack&Jill prelim",
+   "start": {
+    "unix": 1797691200,
+    "iso8601": "2026-12-19T15:40:00+01:00",
+    "hidden": true
+   },
+   "heats": 3,
+   "cut": {
+    "yes": "25",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7602",
+   "name": "Novice Jack&Jill semi",
+   "start": {
+    "unix": 1797696000,
+    "iso8601": "2026-12-19T17:00:00+01:00",
+    "hidden": true
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "12",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7603",
+   "name": "Novice Jack&Jill final",
+   "start": {
+    "unix": 1797697800,
+    "iso8601": "2026-12-19T17:30:00+01:00",
+    "hidden": false
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7604",
+   "name": "Intermediate Jack&Jill prelim",
+   "start": {
+    "unix": 1797693000,
+    "iso8601": "2026-12-19T16:10:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": "10",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7606",
+   "name": "Intermediate Jack&Jill final",
+   "start": {
+    "unix": 1797700800,
+    "iso8601": "2026-12-19T18:20:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7607",
+   "name": "Advanced Jack&Jill prelim",
+   "start": {
+    "unix": 1797693900,
+    "iso8601": "2026-12-19T16:25:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": "7",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7608",
+   "name": "Advanced Jack&Jill final",
+   "start": {
+    "unix": 1797710400,
+    "iso8601": "2026-12-19T21:00:00+01:00",
+    "hidden": false
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7609",
+   "name": "All-Stars Jack&Jill prelim",
+   "start": {
+    "unix": 1797688800,
+    "iso8601": "2026-12-19T15:00:00+01:00",
+    "hidden": false
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "4",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7610",
+   "name": "All-Stars Jack&Jill final",
+   "start": {
+    "unix": 1797712500,
+    "iso8601": "2026-12-19T21:35:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7613",
+   "name": "Strictly Novice prelim",
+   "start": {
+    "unix": 1797624000,
+    "iso8601": "2026-12-18T21:00:00+01:00",
+    "hidden": false
+   },
+   "heats": 1,
+   "cut": {
+    "yes": "6",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "display"
+  },
+  {
+   "id": "7614",
+   "name": "Strictly Novice final",
+   "start": {
+    "unix": 1797625200,
+    "iso8601": "2026-12-18T21:20:00+01:00",
+    "hidden": false
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7616",
+   "name": "Strictly Intermediate final",
+   "start": {
+    "unix": 1797625800,
+    "iso8601": "2026-12-18T21:30:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7617",
+   "name": "Strictly Advanced / All-Stars / Champions prelim",
+   "start": {
+    "unix": 1797624600,
+    "iso8601": "2026-12-18T21:10:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": "5",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7618",
+   "name": "Strictly Advanced / All-Stars / Champions final",
+   "start": {
+    "unix": 1797626700,
+    "iso8601": "2026-12-18T21:45:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7619",
+   "name": "Sophisticated Jack&Jill (≥35y) prelim",
+   "start": {
+    "unix": 1797694800,
+    "iso8601": "2026-12-19T16:40:00+01:00",
+    "hidden": true
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "10",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7620",
+   "name": "Sophisticated Jack&Jill (≥35y) final",
+   "start": {
+    "unix": 1797698400,
+    "iso8601": "2026-12-19T17:40:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7621",
+   "name": "Masters Jack&Jill (≥50y) prelim",
+   "start": {
+    "unix": 1797699000,
+    "iso8601": "2026-12-19T17:50:00+01:00",
+    "hidden": true
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "6",
+    "alt": "3"
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7622",
+   "name": "Masters Jack&Jill (≥50y) final",
+   "start": {
+    "unix": 1797700200,
+    "iso8601": "2026-12-19T18:10:00+01:00",
+    "hidden": true
+   },
+   "heats": 1,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7623",
+   "name": "Chocolate contest HighLeader LowFollower prelim",
+   "start": {
+    "unix": 1797784200,
+    "iso8601": "2026-12-20T17:30:00+01:00",
+    "hidden": false
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "7",
+    "alt": "3"
+   },
+   "results_published": false,
+   "status": "finished"
+  },
+  {
+   "id": "7625",
+   "name": "Chocolate contest LowLeader  HighFollower prelim",
+   "start": {
+    "unix": 1797785400,
+    "iso8601": "2026-12-20T17:50:00+01:00",
+    "hidden": false
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "7",
+    "alt": "3"
+   },
+   "results_published": false,
+   "status": "finished"
+  },
+  {
+   "id": "7626",
+   "name": "Chocolate contest LowLeader  HighFollower prelim",
+   "start": {
+    "unix": 1797786900,
+    "iso8601": "2026-12-20T18:15:00+01:00",
+    "hidden": false
+   },
+   "heats": null,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": false,
+   "status": "---"
+  },
+  {
+   "id": "7668",
+   "name": "Chocolate contest Semis semi",
+   "start": {
+    "unix": 1797786600,
+    "iso8601": "2026-12-20T18:10:00+01:00",
+    "hidden": false
+   },
+   "heats": 2,
+   "cut": {
+    "yes": "7",
+    "alt": "3"
+   },
+   "results_published": false,
+   "status": "finished"
+  },
+  {
+   "id": "7669",
+   "name": "Chocolate contest Semis quarter",
+   "start": {
+    "unix": 1797787080,
+    "iso8601": "2026-12-20T18:18:00+01:00",
+    "hidden": false
+   },
+   "heats": 1,
+   "cut": {
+    "yes": "4",
+    "alt": "3"
+   },
+   "results_published": false,
+   "status": "finished"
+  },
+  {
+   "id": "7680",
+   "name": "Chocolate contest Semis semi",
+   "start": {
+    "unix": 1797787560,
+    "iso8601": "2026-12-20T18:26:00+01:00",
+    "hidden": false
+   },
+   "heats": null,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  },
+  {
+   "id": "7681",
+   "name": "Chocolate contest Semis final",
+   "start": {
+    "unix": 1797787800,
+    "iso8601": "2026-12-20T18:30:00+01:00",
+    "hidden": false
+   },
+   "heats": null,
+   "cut": {
+    "yes": null,
+    "alt": null
+   },
+   "results_published": true,
+   "status": "finished"
+  }
+ ],
+ "err": {
+  "id": 0,
+  "msg": ""
+ },
+ "runtime": 0.0618128776550293,
+ "timestamp": {
+  "unix": 1797816623.928357,
+  "iso8601": "2026-12-21T01:30:23+00:00"
+ },
+ "request": {
+  "event": "476",
+  "_namespace": "rounds",
+  "_method": "list",
+  "_format": "json"
+ }
+}
