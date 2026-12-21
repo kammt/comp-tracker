@@ -466,10 +466,12 @@ function inCompetitionOrder(competitions, eventRounds) {
 function competitionRounds(competition, eventRounds) {
   const own = new Map((competition.rounds || []).filter((round) => !round.is_canceled).map((round) => [String(round.id), round]));
   const prefix = `${competition.name} `;
+  const skipped = skippedRounds(eventRounds);
   const listed = eventRounds
     // The rest must be one word ("prelim", "semi", …), or "Triple Challenge" would also claim the
     // rounds of "Triple Challenge (WCS)".
     .filter((round) => round.name.startsWith(prefix) && !/\s/.test(round.name.slice(prefix.length).trim()))
+    .filter((round) => !skipped.has(String(round.id)) || own.get(String(round.id))?.is_in)
     .map((round) => ({ id: String(round.id), name: round.name.slice(prefix.length).trim(), listed: Number(round.heats) > 0 || Boolean(round.results_published) }));
   const listedIds = new Set(listed.map((round) => round.id));
   const unlisted = [...own.values()].filter((round) => !listedIds.has(String(round.id))).map((round) => ({ id: String(round.id), name: round.type, listed: true }));
@@ -478,6 +480,19 @@ function competitionRounds(competition, eventRounds) {
     const isIn = Boolean(round?.is_in);
     return { id, name, status: isIn ? 'in' : hasDancers ? 'out' : 'pending', heat: isIn ? (round.heats || []).map((heat) => `heat${heat}`).join(' ') : '' };
   });
+}
+
+// Rounds that were never danced: no heats and no results, though a round planned after them
+// already has its results. Event 476 planned a second "Chocolate contest LowLeader HighFollower
+// prelim" (7626) at 6:15pm that never took place; the API still lists it after the event, and
+// it would stay "Not out yet" for good. The website doesn't list it. Without start times (the
+// website's, without a proxy), none are found.
+function skippedRounds(eventRounds) {
+  const unix = (round) => Number(round.start?.unix) || Date.parse(round.start?.iso8601 || '') / 1000 || null;
+  const lastResults = Math.max(...eventRounds.filter((round) => round.results_published && unix(round)).map(unix));
+  return new Set(eventRounds
+    .filter((round) => !(Number(round.heats) > 0) && !round.results_published && unix(round) && unix(round) < lastResults)
+    .map((round) => String(round.id)));
 }
 
 const PRELIM_SCORE_LABELS = { YES: 'Yes', NO: 'No' };
@@ -682,35 +697,57 @@ async function fetchResultPages(eventId, eventRounds, participants, fetched = ne
 
 // ---- Couple competitions: finding followers, who dance under their leader's bib ----
 
+// Who danced with whom in a heat list, by position: { bib, leader, followerBib, follower, heat }.
+// Only meant for couple and pairs competitions; a Jack&Jill's heat lists pair no one.
+function pairsFromHeats(list) {
+  return list.heats.flatMap((heat) => heat.leaders.map((leader, index) => ({
+    bib: leader.bib, leader: leader.name, followerBib: heat.followers[index]?.bib || '', follower: heat.followers[index]?.name || '', heat: heat.number,
+  })));
+}
+
 // A list is only taken as Jack&Jill when followers carry bibs, and as couples when none of them
-// do. Anything else (no followers listed yet) is left unknown and read again next time.
+// do. Anything else (no followers listed yet) is left unknown and read again next time. Through
+// the API, a pairs competition's heat lists look like a Jack&Jill's (see fetchCoupleLists), so
+// they come with their `pairs`, which aren't kept: a heat list can still change.
 function couplesFromHeats(list) {
   const followers = list.heats.flatMap((heat) => heat.followers);
-  if (followers.some((follower) => follower.bib)) return { kind: 'solo' };
+  if (followers.some((follower) => follower.bib)) return { kind: 'solo', pairs: pairsFromHeats(list) };
   if (!followers.length) return null;
-  const couples = list.heats.flatMap((heat) => heat.leaders.map((leader, index) => ({ bib: leader.bib, leader: leader.name, follower: heat.followers[index]?.name || '' })));
+  const couples = pairsFromHeats(list).map(({ bib, leader, follower, heat }) => ({ bib, leader, follower, heat }));
   return { kind: 'couples', settled: false, couples };
 }
 
 // Couple results are one list whose rows pair a bib with a partner who has none; Jack&Jill
-// prelims have two lists and Jack&Jill finals give both partners a bib. A source that leaves
-// partner bibs out (see DataSource.capabilities) makes a Jack&Jill final look like couples, so
-// fetchCoupleLists checks that verdict against the round's heat list.
+// prelims have two lists and Jack&Jill finals give both partners a bib. So do the rounds of a
+// pairs competition, in which both partners have their own bib (event 476's Chocolate contest
+// Semis, event 467's Avalanche Jack&Jill): one list of them before the final tells one. A
+// source that leaves partner bibs out (see DataSource.capabilities) makes a Jack&Jill final
+// look like couples, so fetchCoupleLists checks that verdict against the round's heat list.
 function couplesFromResults(page) {
   const rows = page.tables.flatMap((table) => table.rows);
+  const pairs = () => rows.map((row) => ({ bib: row.bib, leader: cleanName(row.name), followerBib: row.partnerBib, follower: cleanName(row.partnerName), heat: 0 }));
+  if (page.tables.length === 1 && rows.length && rows.every((row) => row.partnerBib)) return { kind: page.kind === 'final' ? 'solo' : 'pairs', settled: true, pairs: pairs() };
   // Published results are final, so a list without any partners (a solo format) is settled too.
-  if (page.tables.length > 1 || rows.some((row) => row.partnerBib) || (rows.length && !rows.some((row) => row.partnerName))) return { kind: 'solo' };
+  if (page.tables.length > 1 || rows.some((row) => row.partnerBib) || (rows.length && !rows.some((row) => row.partnerName))) return { kind: 'solo', settled: true };
   if (!rows.length || !rows.every((row) => row.partnerName)) return null;
   return { kind: 'couples', settled: true, couples: rows.map((row) => ({ bib: row.bib, leader: cleanName(row.name), follower: cleanName(row.partnerName) })) };
+}
+
+// A round's pairs as read for fetchCoupleLists, from either kind of entry.
+function entryPairs(entry) {
+  if (!entry || entry.failed) return null;
+  return entry.pairs || entry.couples?.map(({ bib, leader, follower, heat }) => ({ bib, leader, followerBib: '', follower, heat: heat || 0 })) || null;
 }
 
 // Who dances with whom, per competition. Its first round with public lists tells whether it is
 // a couple competition at all; for couple competitions every listed round is read, as a couple
 // can join later (say, seeded into the final). Gives a Map of competition → { kind: 'solo' } |
-// { kind: 'couples', couples }, either with `failed` when some round could not be read this time
-// (its couples then come from the cache, if any), the cache to keep (by round), and the results
-// pages and heat list requests it made. A round's kind never changes and published results are final,
-// so only couple heat lists are read again later.
+// { kind: 'couples', couples, rounds } | { kind: 'pairs', rounds }, either with `failed` when
+// some round could not be read this time (its couples then come from the cache, if any), the
+// cache to keep (by round), and the results pages and heat list requests it made. `rounds` has
+// each round's pairs read this time (see pairsFromHeats), by round ID. A round's kind never
+// changes and published results are final, so only couple and pairs heat lists are read again
+// later.
 async function fetchCoupleLists(eventId, eventRounds, cache) {
   const competitionRoundLists = new Map();
   eventRounds.forEach((round) => {
@@ -731,18 +768,27 @@ async function fetchCoupleLists(eventId, eventRounds, cache) {
     }
     return heatLists.get(id);
   };
-  const readRound = async (round) => {
+  const readResults = (id) => {
+    if (!pages.has(id)) {
+      const request = fetchRoundResults(eventId, id);
+      request.catch(() => {});
+      pages.set(id, request);
+    }
+    return pages.get(id);
+  };
+  // `fresh`: for a competition whose pairs are wanted, so only results are taken from the cache,
+  // and a heat list (kept as no more than "solo" when it looks like a Jack&Jill's) is read again.
+  const readRound = async (round, fresh = false) => {
     const id = String(round.id);
     const cached = cache?.[id];
-    if (cached && (cached.kind === 'solo' || cached.settled)) {
+    if (cached && (fresh ? cached.settled : cached.kind === 'solo' || cached.settled)) {
       nextCache[id] = cached;
       return cached;
     }
     try {
       let entry;
       if (round.results_published) {
-        const page = await fetchRoundResults(eventId, id);
-        pages.set(id, page);
+        const page = await readResults(id);
         entry = couplesFromResults(page);
         // Without partner bibs only the heat list can tell couples from a Jack&Jill final: its
         // followers have bibs of their own. Without one, the round stays unknown until next time.
@@ -753,7 +799,8 @@ async function fetchCoupleLists(eventId, eventRounds, cache) {
       } else {
         entry = couplesFromHeats(await readHeatList(id));
       }
-      if (entry) nextCache[id] = entry;
+      // A heat list's pairs aren't final, so they aren't kept.
+      if (entry) nextCache[id] = entry.kind === 'solo' && !entry.settled ? { kind: 'solo' } : entry;
       else if (cached) nextCache[id] = cached;
       return entry || cached || null;
     } catch (error) {
@@ -765,16 +812,31 @@ async function fetchCoupleLists(eventId, eventRounds, cache) {
   };
   const entries = await Promise.all([...competitionRoundLists].map(async ([competition, rounds]) => {
     const first = await readRound(rounds[0]);
-    if (first?.kind !== 'couples') return [competition, first];
-    const read = [first, ...(await Promise.all(rounds.slice(1).map(readRound)))].filter(Boolean);
+    if (first?.kind === 'solo' && !first.failed) {
+      // Through the API, a pairs competition's heat lists look like a Jack&Jill's (both partners
+      // have a bib), and only results of a round before the final tell: one list of pairs. A
+      // Jack&Jill's first round has results before any other round does, so asking costs nothing.
+      if (rounds[0].results_published) return [competition, first];
+      const callbacks = rounds.slice(1).filter((round) => round.results_published && roundCompetition(cleanName(round.name)).round !== 'final');
+      const checked = await Promise.all(callbacks.map((round) => readRound(round, true)));
+      if (!checked.some((entry) => entry?.kind === 'pairs')) return [competition, first];
+    } else if (first?.kind !== 'couples' && first?.kind !== 'pairs') {
+      return [competition, first];
+    }
+    const read = await Promise.all(rounds.map((round) => readRound(round, true)));
+    const failed = read.some((entry) => entry?.failed) ? { failed: true } : {};
+    const roundPairs = Object.fromEntries(rounds.map((round, index) => [String(round.id), entryPairs(read[index])]).filter(([, pairs]) => pairs));
+    if (read.some((entry) => entry?.kind === 'pairs')) return [competition, { kind: 'pairs', rounds: roundPairs, ...failed }];
     const seen = new Set();
-    const couples = read.flatMap((entry) => entry.couples || []).filter((couple) => {
+    const couples = read.filter(Boolean).flatMap((entry) => entry.couples || []).filter((couple) => {
       const coupleKey = `${couple.bib}|${personKey(couple.follower)}`;
       return !seen.has(coupleKey) && seen.add(coupleKey);
     });
-    return [competition, { kind: 'couples', couples, ...(read.some((entry) => entry.failed) ? { failed: true } : {}) }];
+    return [competition, { kind: 'couples', couples, rounds: roundPairs, ...failed }];
   }));
-  return { lists: new Map(entries.filter(([, entry]) => entry)), cache: nextCache, pages, heatLists };
+  // Results that could not be read aren't handed on.
+  const pageEntries = await Promise.all([...pages].map(([id, request]) => request.then((page) => [id, page], () => null)));
+  return { lists: new Map(entries.filter(([, entry]) => entry)), cache: nextCache, pages: new Map(pageEntries.filter(Boolean)), heatLists };
 }
 
 // The leader's rounds are the follower's, unless the leader dances the competition with someone
@@ -866,7 +928,7 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
     }))).filter(Boolean);
     const kept = previous.filter((competition) => (!lists || lists.get(competition.title)?.failed) && !found.some((item) => item.title === competition.title));
     const couples = [...kept, ...found];
-    const own = participant.competitions.map((competition) => withoutDrawnPartner(competition, lists, before));
+    const own = participant.competitions.map((competition) => pairedCompetition(withoutDrawnPartner(competition, lists, before), lists, participant, before));
     // All of them follow the event's running order, so a refresh that keeps an old entry for a
     // couple competition doesn't reorder (and so "change") the card.
     return { ...participant, competitions: inCompetitionOrder([...own, ...couples], eventRounds) };
@@ -884,6 +946,39 @@ function withoutDrawnPartner(competition, lists, before) {
     ? lists.get(cleanName(competition.title))?.kind === 'solo'
     : before.some((item) => item.title === competition.title && !item.coupleBib && !item.partner);
   return drawn ? { ...competition, partner: '' } : competition;
+}
+
+// In a pairs competition both partners have their own bib, yet scoring.dance keeps the rounds
+// after the first on one partner's entry only: event 476's leaders, event 467's Avalanche
+// followers. The other's entry has them out of those rounds, and can give a heat they didn't
+// dance in (event 476's bib 235: heat 2 of a round whose heat 2 was empty). So each round there
+// is read from its lists instead, by bib, or by name for a follower that a heat list names
+// without one (the website's), along with their partner, who can change between rounds (event
+// 467's bib 567). A round whose lists couldn't be read keeps what was found before, if anything.
+// Followers that a couple competition's heat lists name without a bib, but who have an entry of
+// their own, are read the same way.
+function pairedCompetition(competition, lists, participant, before) {
+  const previous = before.find((item) => item.title === competition.title && !item.coupleBib && item.paired);
+  const entry = lists?.get(cleanName(competition.title));
+  if (!lists) return previous ? { ...competition, partner: previous.partner, rounds: previous.rounds, paired: true } : competition;
+  if (!(entry?.kind === 'pairs' || (entry?.kind === 'couples' && competition.role === ROLE_NAMES.F))) return competition;
+  const bib = queryName(participant.query) ? '' : String(participant.query);
+  const key = personKey(participant.name);
+  const isFollower = competition.role === ROLE_NAMES.F;
+  let partner = '';
+  const rounds = competition.rounds.map((round) => {
+    const pairs = entry.rounds?.[round.id];
+    if (!pairs) return previous?.rounds?.find((item) => item.id === round.id) || round;
+    const found = pairs.filter((item) => (bib && (item.bib === bib || item.followerBib === bib)) || (isFollower && !item.followerBib && key && personKey(item.follower) === key));
+    if (!found.length) return { ...round, status: 'out', heat: '' };
+    // Someone can dance a round twice (event 467's bib 567, with two partners): then both heats.
+    const partners = new Set(found.map((pair) => (pair.bib && pair.bib === bib ? pair.follower : pair.leader)));
+    if (partners.size === 1) partner = [...partners][0];
+    const heats = [...new Set(found.map((pair) => pair.heat).filter(Boolean))].sort((a, b) => a - b);
+    // Results don't say which heat; the person's own entry does, if it has the round.
+    return { ...round, status: 'in', heat: heats.length ? heats.map((heat) => `heat${heat}`).join(' ') : round.status === 'in' ? round.heat : '' };
+  });
+  return { ...competition, partner: partner || competition.partner, rounds, paired: true };
 }
 
 const ROSTER_SEARCH_LIMIT = 100;
@@ -1088,7 +1183,10 @@ function attachResults(participant, pages, previous) {
     return {
       ...competition,
       rounds: withAlternatesFromResults(competition.rounds.map((round) => {
-        const previousResult = previousCompetition?.rounds?.find((item) => item.name === round.name)?.result || null;
+        // By ID, as a competition can have two rounds of a name (event 476's two semis), or by
+        // name for rounds cached before they had IDs.
+        const previousRound = previousCompetition?.rounds?.find((item) => (item.id ? item.id === round.id : item.name === round.name));
+        const previousResult = previousRound?.result || null;
         const page = round.status === 'in' && round.id ? pages?.get(round.id) : null;
         const result = page ? findPersonResult(page, competition.coupleBib || participant.query, competition.coupleBib ? competition.coupleFollower || participant.name : '', Boolean(competition.coupleShared), participant.name) : previousResult;
         // The leader made this round, but with their other partner.

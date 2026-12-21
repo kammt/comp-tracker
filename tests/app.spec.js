@@ -697,6 +697,31 @@ test('asks scoring.dance for nothing twice in one go', async ({ page, setMock })
   expect(twice(requests)).toEqual([]);
 });
 
+test('follows both partners of a pairs contest through every round, though only one\'s entry has them', async ({ page, setMock }) => {
+  // Like event 476's Chocolate contest Semis: the followers' own entries stop after the quarter
+  // (Karen's with a heat the quarter doesn't have), and the prelim was never danced.
+  await setMock({ pairsContest: true });
+  await openEvent(page);
+  for (const bib of ['13', '15', '12']) await addByBib(page, bib);
+  // By the card's name: the others name their partner too.
+  const pairs = (name) => competition(page.locator('#results .participant').filter({ has: page.locator('.participant-name', { hasText: name }) }), 'Pairs Contest');
+  const rows = (name) => pairs(name).locator('.round-row');
+  await expect(pairs('Barbara Liskov').locator('.comp-progress')).toHaveText('final1st of 2');
+  // The followers made every round with their leaders, in the quarter's one heat. The prelim,
+  // planned before the quarter but never danced, isn't shown as still to come.
+  await expect(rows('Frances Allen')).toHaveText(['quarterHeat 1', 'semiInCB · Σ2', 'finalIn1st of 2']);
+  await expect(rows('Karen Spärck Jones')).toHaveText(['quarterHeat 1', 'semiInCB · Σ2', 'finalIn2nd of 2']);
+  await expect(rows('Barbara Liskov')).toHaveText(['quarterHeat 1', 'semiHeat 1CB · Σ2', 'finalHeat 11st of 2']);
+  // Each with their partner, the leader too: their entry is a Jack&Jill's, where partners are drawn.
+  await expect(pairs('Frances Allen').locator('.meta-line')).toHaveText('Follower · with Barbara Liskov');
+  await expect(pairs('Karen Spärck Jones').locator('.meta-line')).toHaveText('Follower · with Edsger Dijkstra');
+  await expect(pairs('Barbara Liskov').locator('.meta-line')).toHaveText('Leader · with Frances Allen');
+  // A refresh keeps it so.
+  await refresh(page);
+  await expect(rows('Frances Allen')).toHaveText(['quarterHeat 1', 'semiInCB · Σ2', 'finalIn1st of 2']);
+  await expect(page.locator('#results .participant.is-changed')).toHaveCount(0);
+});
+
 test('finds a couple competition added during the event', async ({ page, setMock }) => {
   await openEvent(page);
   await addByName(page, 'hedy');

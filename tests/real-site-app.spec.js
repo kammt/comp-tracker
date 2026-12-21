@@ -244,22 +244,34 @@ test('shows event 467 the same from the website and from the API, but for heats'
 });
 
 // Event 476's Chocolate contest Semis semi (7680) and final (7681) were scored without heat
-// lists, so the wall doesn't link them; Léo (100) danced both and came 3rd in the final.
+// lists, so the wall doesn't link them; Léo (100) danced both with Shelley (216) and came 3rd in
+// the final. Both have their own bib in that contest, but only Léo's entry lists those rounds.
 for (const mode of MODES) {
-  test(`follows someone through rounds that had no heat list at event 476, from the ${mode === 'html' ? 'website' : 'API'}`, async ({ page }) => {
+  test(`follows a pair through rounds that had no heat list at event 476, from the ${mode === 'html' ? 'website' : 'API'}`, async ({ page }) => {
     await chooseSource(page, mode);
     await openEventById(page, '476', 'Swiss Open WCS 2026');
     await addByBib(page, '100');
+    await addByBib(page, '216');
     await expect(page.locator('#status-banner')).toBeHidden();
-    const semis = competition(card(page, 'Léo Lorenzo'), 'Chocolate contest Semis');
-    await expect(semis.locator('.comp-progress')).toHaveText('final3rd of 4', SLOW);
-    await expect(semis.locator('.round-row-name')).toHaveText(['quarter', 'semi', 'semi', 'final']);
-    // Without a heat list, the website can't tell the heats of those two rounds. The cards aren't
-    // compared whole: the API gives this couple competition's followers a bib of their own, so
-    // the app takes it for a Jack&Jill, whose partners are drawn, and leaves Léo's partner out.
-    dump(`476 ${mode}`, await cards(page, '#results', { heatsAsIn: true }));
+    for (const [name, meta] of [['Léo Lorenzo', 'Leader · with Shelley Cook'], ['Shelley Cook', 'Follower · with Léo Lorenzo']]) {
+      const semis = competition(page.locator('#results .participant').filter({ has: page.locator('.participant-name', { hasText: name }) }), 'Chocolate contest Semis');
+      await expect(semis.locator('.comp-progress')).toHaveText('final3rd of 4', SLOW);
+      await expect(semis.locator('.meta-line')).toHaveText(meta);
+      await expect(semis.locator('.round-row-name')).toHaveText(['quarter', 'semi', 'semi', 'final']);
+      await expect(semis.locator('.round-row.is-out')).toHaveCount(0);
+    }
+    // Without a heat list, the website can't tell the heats of those two rounds.
+    seen[`476-${mode}`] = await cards(page, '#results', { heatsAsIn: true });
+    dump(`476 ${mode}`, seen[`476-${mode}`]);
   });
 }
+
+test('shows event 476 the same from the website and from the API, but for heats', async () => {
+  test.skip(!API_URL, 'Set REAL_SITE_API_URL to compare with the API.');
+  expect(seen['476-html'], 'the website run').toBeTruthy();
+  expect(seen['476-api'], 'the API run').toBeTruthy();
+  expect(seen['476-html']).toEqual(seen['476-api']);
+});
 
 test('says so when RapidAPI does not accept the API key', async ({ page }) => {
   await page.goto('/#settings');

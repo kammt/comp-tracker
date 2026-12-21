@@ -75,6 +75,9 @@ const INITIAL_STATE = {
   winterInfoBroken: false,
   // The winter event's round list requests fail (a server error).
   winterRoundsBroken: false,
+  // A pairs contest, in which both partners have their own bib (as event 476's Chocolate contest
+  // Semis): see PAIRS below.
+  pairsContest: false,
   // The SwingPoints account has a dancer profile set: Grace Hopper, who also follows herself.
   swingPointsProfile: false,
   // The API sits behind RapidAPI's gateway, which only lets requests with this key (and the
@@ -106,6 +109,11 @@ const PEOPLE = {
   9: { name: 'Rózsa Péter', role: 'F', heat: 3 },
   10: { name: 'Hedy Lamarr', role: 'F', heat: 3, lateEntry: 'hedyRegistered' },
   11: { name: 'Hedy Lamarr', role: 'L', heat: 3, lateEntry: 'hedyNamesake' },
+  // The pairs contest's (see PAIRS).
+  12: { name: 'Barbara Liskov', lateEntry: 'pairsContest' },
+  13: { name: 'Frances Allen', lateEntry: 'pairsContest' },
+  14: { name: 'Edsger Dijkstra', lateEntry: 'pairsContest' },
+  15: { name: 'Karen Spärck Jones', lateEntry: 'pairsContest' },
 };
 
 // Everyone registered so far.
@@ -138,6 +146,10 @@ const STRICTLY_PRELIM = 201;
 const STRICTLY_FINAL = 202;
 const ROUTINES_FINAL = 301;
 const ADVANCED_PRELIM = 401;
+const PAIRS_PRELIM = 600;
+const PAIRS_QUARTER = 601;
+const PAIRS_SEMI = 602;
+const PAIRS_FINAL = 603;
 const JUDGES = [{ name: { short: 'AB', long: 'Anna Berg' } }, { name: { short: 'CD', long: 'Carl Dahl' } }];
 
 // Couple competitions: the couple dances under the leader's bib and the follower has none
@@ -153,6 +165,17 @@ const ROUTINES = [{ leader: 7, follower: 'Hedy Lamarr', heat: 1 }];
 const ADVANCED = [{ leader: 5, follower: 'Hedy Lamarr', heat: 1 }];
 // Charles's second couple in the Strictly final, with the same bib.
 const SECOND_COUPLE = { leader: 7, follower: 'Lise Meitner', heat: 1 };
+
+// The pairs contest, as event 476's: both partners have their own bib, and dance every round
+// together. Its prelim was planned but never danced. Its quarter has a heat list, its semi and
+// final results. The leaders' participant info lists every round; the followers' only the
+// quarter, and Karen's with a heat the quarter doesn't have. The website's heat lists give the
+// followers no bib.
+const PAIRS = [
+  { leader: 12, follower: 13, heats: { [PAIRS_QUARTER]: 1, [PAIRS_SEMI]: 1 }, followerHeat: 1, place: 1 },
+  { leader: 14, follower: 15, heats: { [PAIRS_QUARTER]: 1, [PAIRS_SEMI]: 2 }, followerHeat: 2, place: 2 },
+];
+const PAIRS_ROUNDS = [PAIRS_QUARTER, PAIRS_SEMI, PAIRS_FINAL];
 
 // The Strictly's couples as they stand: with charlesTwiceInPrelim, Charles also dances the
 // prelim with Lise, and that couple makes the final in place of Charles and Hedy.
@@ -192,6 +215,13 @@ function roundsList(state) {
     { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: finalsOut(state) ? 1 : 0, results_published: state.strictlyFinalScored || state.strictlyFinalUnjudged, start: start('19:00') },
     { id: ROUTINES_FINAL, name: 'Routines final', heats: 1, results_published: false, start: start('20:00') },
     ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: 1, results_published: false, start: start('21:00') }] : []),
+    // The prelim that never took place isn't on the website's wall (`wall`), as event 476's 7626.
+    ...(state.pairsContest ? [
+      { id: PAIRS_PRELIM, name: 'Pairs Contest prelim', heats: null, results_published: false, start: start('13:00'), wall: false },
+      { id: PAIRS_QUARTER, name: 'Pairs Contest quarter', heats: 1, results_published: false, start: start('14:00') },
+      { id: PAIRS_SEMI, name: 'Pairs Contest semi', heats: 2, results_published: true, start: start('15:00') },
+      { id: PAIRS_FINAL, name: 'Pairs Contest final', heats: 1, results_published: true, start: start('16:00') },
+    ] : []),
   ];
 }
 
@@ -250,6 +280,13 @@ function participantInfo(bib, state) {
   if (advanced) competitions.push(coupleCompetition('Strictly Advanced', advanced, [{ id: ADVANCED_PRELIM, type: 'prelim', is_in: true, heats: [advanced.heat] }]));
   const routine = ROUTINES.find((couple) => String(couple.leader) === bib);
   if (routine) competitions.push(coupleCompetition('Routines', routine, [{ id: ROUTINES_FINAL, type: 'final', is_in: true, heats: [routine.heat] }]));
+  const leading = PAIRS.find((pair) => String(pair.leader) === bib);
+  if (leading) {
+    const rounds = [[PAIRS_QUARTER, 'quarter'], [PAIRS_SEMI, 'semi'], [PAIRS_FINAL, 'final']].map(([id, type]) => ({ id, type, is_in: true, heats: [leading.heats[id] || 1] }));
+    competitions.push({ name: 'Pairs Contest', role: 'L', partner_name: PEOPLE[leading.follower].name, rounds });
+  }
+  const following = PAIRS.find((pair) => String(pair.follower) === bib);
+  if (following) competitions.push({ name: 'Pairs Contest', role: 'F', partner_name: null, rounds: [{ id: PAIRS_QUARTER, type: 'quarter', is_in: true, heats: [following.followerHeat] }] });
   return ok({ name: person.name, competitions });
 }
 
@@ -263,7 +300,21 @@ function coupleHeats(couples) {
   return heats;
 }
 
+// A pairs contest round's heats: both partners with their bib, side by side.
+function pairHeats(roundId) {
+  const heats = {};
+  const person = (bib) => ({ bib: String(bib), name: PEOPLE[bib].name, scratched: false, hoh: '' });
+  for (const pair of PAIRS) {
+    const number = pair.heats[roundId] || 1;
+    heats[number] ||= { heat: number, leader: [], follower: [] };
+    heats[number].leader.push(person(pair.leader));
+    heats[number].follower.push(person(pair.follower));
+  }
+  return heats;
+}
+
 function marshList(roundId, state) {
+  if (state.pairsContest && PAIRS_ROUNDS.map(String).includes(roundId)) return ok({ heats: pairHeats(roundId) });
   switch (roundId) {
     case String(WINTER_PRELIM): {
       const heats = {};
@@ -328,6 +379,16 @@ function roundResult(roundId, state) {
     });
   }
   if (roundId === String(WINTER_FINAL)) return apiError(88, 'No results yet');
+  if (state.pairsContest && (roundId === String(PAIRS_SEMI) || roundId === String(PAIRS_FINAL))) {
+    // One list of pairs, both partners with their bib, in either round.
+    const dancer = (bib) => ({ bib: String(bib), fullname: PEOPLE[bib].name });
+    const isFinal = roundId === String(PAIRS_FINAL);
+    const rows = PAIRS.map((pair) => ({
+      dancer: dancer(pair.leader), partner: dancer(pair.follower), total: isFinal ? pair.place : 2,
+      ...(isFinal ? { places: [pair.place, pair.place] } : { prelimscores: ['YES', 'YES'], state: 'cb' }),
+    }));
+    return ok({ is_final: isFinal, lists: [{ judges: JUDGES, rows }] });
+  }
   if (state.resultsWithheld) return apiError(42, 'Event results not published yet');
   if (!state.resultsReleased) return apiError(88, 'No results yet');
   const dancer = (bib) => ({ bib: String(bib), fullname: PEOPLE[bib].name });
@@ -378,7 +439,8 @@ function scoringDance(method, params, state) {
     case 'rounds.list': {
       const event = params.get('event');
       if (event === String(WINTER_ID) && state.winterRoundsBroken) return apiError(500, 'Internal error');
-      return ok(event === String(EVENT_ID) ? roundsList(state) : event === String(WINTER_ID) ? winterRoundsList(state) : []);
+      const rounds = event === String(EVENT_ID) ? roundsList(state) : event === String(WINTER_ID) ? winterRoundsList(state) : [];
+      return ok(rounds.map(({ wall, ...round }) => round));
     }
     case 'participant.info':
       return params.get('event') === String(WINTER_ID) ? winterInfo(params.get('bib'), state) : participantInfo(params.get('bib'), state);
@@ -677,7 +739,8 @@ function siteOrdinal(number) {
 // One list of a round's results. Columns: bib, name, partner, a column per judge (initials,
 // with the full name as its title and the chief judge's marked), then Σ (the callback points)
 // or, in a final, the placement ("1st"; "0th" where no judge placed anyone, as event 450's).
-function siteResultTable(list, isFinal) {
+// A pairs contest's rows give both bibs in one cell, "12/13" (event 476's).
+function siteResultTable(list, isFinal, pairs = false) {
   const judges = list.judges || [];
   const judgeHeaders = judges.map((judge) => `<th class="text-center" TITLE="${escapeHtml(judge.name.long)}${judge.cj ? ' (Chiefjudge)' : ''}" data-tooltipenabled="true">${judge.cj ? '<i class="far fa-crown" style="opacity:0.75;"></i>' : ''}${escapeHtml(judge.name.short)}</th>`).join('');
   const totalHeader = isFinal ? SITE_PLACEMENT_HEADER : '<th class="text-right">&#931;</th><th></th>';
@@ -693,7 +756,7 @@ function siteResultTable(list, isFinal) {
     const total = isFinal ? `<td class="text-right"><b>${siteOrdinal(row.total)}</b></td>` : `<td class="text-right pr-0"><b>${row.total}</b></td><td class="pl-0"></td>`;
     const state = isFinal ? '' : row.state || '';
     const kind = /^cb$/i.test(state) ? 'callback' : /^alt/i.test(state) ? 'alternate' : '';
-    return `<tr class="${row.scratched ? 'is_scratched' : ''} ${kind} " data-state="${escapeHtml(state)}" data-rownum="${index + 1}"><td class="text-center d-none d-md-table-cell">${escapeHtml(row.dancer.bib)}</td><td class="">${escapeHtml(row.dancer.fullname)}</td><td class="">${escapeHtml(row.partner?.fullname || '')}</td>${marks}${total}<td class="text-center"></td></tr>`;
+    return `<tr class="${row.scratched ? 'is_scratched' : ''} ${kind} " data-state="${escapeHtml(state)}" data-rownum="${index + 1}"><td class="text-center d-none d-md-table-cell">${escapeHtml(pairs ? `${row.dancer.bib}/${row.partner.bib}` : row.dancer.bib)}</td><td class="">${escapeHtml(row.dancer.fullname)}</td><td class="">${escapeHtml(row.partner?.fullname || '')}</td>${marks}${total}<td class="text-center"></td></tr>`;
   }).join('');
   return `<table class="table w-100 mb-4 border-no-print"><thead class="thead-dark"><tr>${SITE_BIB_HEADER}<th></th><th></th>${judgeHeaders}${totalHeader}<th class="text-center;"><i class="fal fa-info"></i></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -708,7 +771,7 @@ function siteResults(event, rounds, round, body) {
   }
   if (body.err?.id) return siteServerError();
   const result = body.result;
-  const tables = result.lists.map((list) => siteResultTable(list, result.is_final)).join('');
+  const tables = result.lists.map((list) => siteResultTable(list, result.is_final, PAIRS_ROUNDS.includes(round.id))).join('');
   const placings = result.is_final ? [{
     '@context': 'http://schema.org',
     '@type': 'Event',
@@ -733,7 +796,7 @@ function sitePageFor(path, params, state) {
   const event = match && eventsList().find((item) => String(item.id) === match[1]);
   if (!event || !SITE_ROUND_LISTS[event.id]) return siteNotFound();
   const [, , section, rest = ''] = match;
-  const rounds = SITE_ROUND_LISTS[event.id](state);
+  const rounds = SITE_ROUND_LISTS[event.id](state).filter((round) => round.wall !== false);
   const roundOf = (file) => rounds.find((round) => `${round.id}.html` === file);
   const apiParams = (extra) => new URLSearchParams({ event: String(event.id), ...extra });
   if (section === 'wall') {
@@ -752,7 +815,12 @@ function sitePageFor(path, params, state) {
     }
     const round = roundOf(rest);
     if (!round) return siteHeatList(event, rounds, { id: rest.replace(/\.html$/, ''), name: '' }, notPublic());
-    return siteHeatList(event, rounds, round, scoringDance('round.marshlist', apiParams({ round: String(round.id) }), state), alternatesOf(String(round.id), state));
+    let list = scoringDance('round.marshlist', apiParams({ round: String(round.id) }), state);
+    // The website lists a pairs contest's followers without their bib (event 476's 7669).
+    if (PAIRS_ROUNDS.includes(round.id) && list.result) {
+      list = ok({ heats: Object.fromEntries(Object.entries(list.result.heats).map(([key, heat]) => [key, { ...heat, follower: heat.follower.map((person) => ({ ...person, bib: null })) }])) });
+    }
+    return siteHeatList(event, rounds, round, list, alternatesOf(String(round.id), state));
   }
   if (!rest) return siteResultsIndex(event, rounds);
   const round = roundOf(rest);

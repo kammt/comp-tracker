@@ -152,12 +152,15 @@ test('lists rounds that have results but never had a heat list on the wall', asy
   await setUp(page);
   const { value, requests } = await call(page, 'rounds', '476');
   // The wall doesn't list a round before it has a heat list, the API does (7626, never danced).
-  const expected = api('rounds.list-476').filter((round) => round.id !== '7626').map(roundFields);
+  // The page's HTML also folds the double space in 7625's name.
+  const expected = api('rounds.list-476').filter((round) => round.id !== '7626').map((round) => ({ ...roundFields(round), name: round.name.replace(/\s+/g, ' ') }));
   expect(value.map((round) => round.id)).toEqual(expected.map((round) => round.id));
-  // Only these two: the event trips up the website source elsewhere. Two rounds each share a
-  // name (7668 and 7680, 7625 and 7626), so the schedule's times get mixed up between them, and
-  // 7668's page says "Heat 1 of 2" but lists one heat.
-  expect(value.filter((round) => ['7680', '7681'].includes(round.id))).toEqual(expected.filter((round) => ['7680', '7681'].includes(round.id)));
+  // Two rounds each share a name (7668 and 7680, 7625 and 7626), and still get their own times.
+  const times = (rounds) => rounds.map(({ id, name, start, results_published }) => ({ id, name, start, results_published }));
+  expect(times(value)).toEqual(times(expected));
+  // 7668's page says "Heat 1 of 2" but lists one heat. The schedule's status 4 (the API's
+  // "display", 7613) isn't told apart from the others it doesn't name; the app doesn't need it.
+  expect(value.filter((round) => !['7668', '7613'].includes(round.id))).toEqual(expected.filter((round) => !['7668', '7613'].includes(round.id)));
   expect(requests).not.toContain('enUS/events/476/wall/7680.html');
   expect(requests).not.toContain('enUS/events/476/wall/7681.html');
 });

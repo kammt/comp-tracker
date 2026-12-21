@@ -145,8 +145,8 @@ class HtmlSource extends DataSource {
     const rounds = siteMergeRounds(wallRounds, index);
     const infos = await Promise.all(rounds.map((round) => (published.has(round.id) ? this.publishedRoundInfo(eventId, round.id) : this.roundInfo(eventId, round.id))));
     const schedule = await scheduleRequest;
-    const starts = schedule?.some((entry) => entry.time) ? siteScheduleStarts(schedule, await this.eventTimeZone(eventId)) : new Map();
-    const statuses = new Map((schedule || []).map((entry) => [siteNameKey(entry.name), String(entry.status)]));
+    const starts = schedule?.some((entry) => entry.time) ? siteScheduleStarts(schedule, await this.eventTimeZone(eventId)) : [];
+    const entries = siteScheduleEntries(rounds, schedule || []);
     return rounds.map((round, index) => {
       const info = infos[index];
       const key = `${eventId}/${round.id}`;
@@ -154,11 +154,12 @@ class HtmlSource extends DataSource {
       if (published.has(round.id)) info.published = true;
       if (info.published && this.roundInfos.has(key)) this.roundInfos.get(key).published = true;
       // The schedule's status 99 is what the API calls "finished"; the pages don't name the others.
-      const status = statuses.get(siteNameKey(round.name));
+      const entry = entries.get(round.id);
+      const status = entry === undefined ? undefined : String(schedule[entry].status);
       return {
         id: round.id,
         name: round.name,
-        start: starts.get(siteNameKey(round.name)) || null,
+        start: (entry !== undefined && starts[entry]) || null,
         heats: info.heats,
         results_published: info.published,
         status: status === '99' || (status === undefined && info.published) ? 'finished' : '---',
@@ -834,15 +835,37 @@ function siteZonedTime(local, timeZone) {
   return { unix: Math.round((wall - offset) / 1000), str };
 }
 
-// The schedule's times as the API's round starts, by round name. A day's first round carries
-// its date ("Friday, 12/11/2026", month first), the others none; a time earlier than the one
-// before it is after midnight.
+// Which schedule entry is which round, by name. Two rounds can share a name (event 476 has two
+// "Chocolate contest Semis semi"), and the schedule doesn't give round IDs, so the rounds of a
+// name, in ID order (as they were made), take its entries in turn.
+function siteScheduleEntries(rounds, schedule) {
+  const entries = new Map();
+  const byName = new Map();
+  schedule.forEach((entry, index) => {
+    const key = siteNameKey(entry.name);
+    byName.set(key, [...(byName.get(key) || []), index]);
+  });
+  const ids = [...rounds].sort((a, b) => Number(a.id) - Number(b.id));
+  const taken = new Map();
+  ids.forEach((round) => {
+    const key = siteNameKey(round.name);
+    const turn = taken.get(key) || 0;
+    taken.set(key, turn + 1);
+    const index = byName.get(key)?.[turn];
+    if (index !== undefined) entries.set(round.id, index);
+  });
+  return entries;
+}
+
+// The schedule's times as the API's round starts, entry by entry (null for one without a time).
+// A day's first round carries its date ("Friday, 12/11/2026", month first), the others none; a
+// time earlier than the one before it is after midnight.
 function siteScheduleStarts(schedule, timeZone) {
-  const starts = new Map();
+  const starts = schedule.map(() => null);
   let day = null;
   let previous = -1;
   let nextDay = 0;
-  schedule.forEach((entry) => {
+  schedule.forEach((entry, index) => {
     const date = String(entry.dayname || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
     if (date) {
       day = { year: Number(date[3]), month: Number(date[1]), date: Number(date[2]) };
@@ -856,7 +879,7 @@ function siteScheduleStarts(schedule, timeZone) {
     previous = minutes;
     const wall = Date.UTC(day.year, day.month - 1, day.date + nextDay, 0, minutes);
     const { unix, str } = siteZonedTime(wall, timeZone);
-    starts.set(siteNameKey(entry.name), { unix, iso8601: str, hidden: false });
+    starts[index] = { unix, iso8601: str, hidden: false };
   });
   return starts;
 }
