@@ -1125,8 +1125,9 @@ function savedDataSource(page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('comptracker-prefs')).dataSource);
 }
 
+// By title: the API's description mentions the website too.
 function sourceChoice(page, name) {
-  return page.locator('.settings-choice', { hasText: name });
+  return page.locator('.settings-choice', { has: page.locator('.settings-row-title', { hasText: new RegExp(`^${name}$`) }) });
 }
 
 test('shows Settings among the Home tabs and during an event', async ({ page }) => {
