@@ -209,6 +209,22 @@ test('reads heat lists as the API gives them', async ({ page }) => {
   }
 });
 
+test('reads a round\'s alternates from its heat list page', async ({ page }) => {
+  await setUp(page);
+  // The API has no call that names them; the wall lists them below the heats, "ALT1" first. 7572's
+  // third alternate is only a follower.
+  const alternates = async (roundId) => (await call(page, 'alternates', '474', roundId)).value
+    .map(({ number, leader, follower }) => [number, leader && `${leader.bib} ${leader.name}`, follower && `${follower.bib} ${follower.name}`]);
+  expect(await alternates('7572')).toEqual([
+    [1, '78 Janine Schön', '151 Svenja Beck'],
+    [2, '114 Simon Kaufmann', '33 Quentin Falcand'],
+    [3, null, '37 Agnes Piwek'],
+  ]);
+  expect(await alternates('7573')).toEqual([[1, '130 Niklas Schumacher', '85 Tim Aberle'], [2, '42 Valentin Vogel', '123 Nynke de Roest']]);
+  // A round without any.
+  expect(await alternates('7571')).toEqual([]);
+});
+
 test('says what isn\'t there', async ({ page }) => {
   await setUp(page);
   // Event 476's results were held back until its awards; the API said error 42.

@@ -34,6 +34,8 @@ function forgetRecentPages(page) {
     if (typeof currentDataSource === 'undefined') return;
     currentDataSource?.pages?.clear();
     currentDataSource?.answers?.clear();
+    // The API source reads the lists of alternates from the website (see DataSource.alternates).
+    currentDataSource?.website?.pages?.clear();
   }).catch(() => {});
 }
 
@@ -544,15 +546,15 @@ test('keeps a follower out of the rounds only their leader\'s other couple made'
   const hedy = competition(card(page, 'Hedy Lamarr'), 'Strictly Novice');
   await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Not out yet']);
 
-  // Only Charles and Lise make the final.
+  // Only Charles and Lise make the final; Charles and Hedy are its second alternates.
   await setMock({ resultsReleased: true });
   await refresh(page);
-  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Alternate 2']);
 
   // The final's results have Charles only with Lise, who won it.
   await setMock({ strictlyFinalScored: true });
   await refresh(page);
-  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Alternate 2']);
   await expect(hedy.locator('.comp-progress')).not.toContainText('1st');
   await page.locator('#show-results-button').click();
   const results = page.locator('#results-list .participant').filter({ hasText: 'Hedy Lamarr' });
@@ -565,7 +567,7 @@ test('keeps what it knew of a follower whose leader dances twice when a list can
   await addByName(page, 'hedy');
   const card_ = card(page, 'Hedy Lamarr');
   const hedy = competition(card_, 'Strictly Novice');
-  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Alternate 2']);
   // Lise, Charles's other partner, is watched too; their rounds are read once for both.
   await addByName(page, 'lise');
   await expect(competition(card(page, 'Lise Meitner'), 'Strictly Novice').locator('.round-row-detail')).toHaveText(['Heat 1', 'Heat 1']);
@@ -575,7 +577,7 @@ test('keeps what it knew of a follower whose leader dances twice when a list can
   page.on('request', (request) => requests.push(scoringDanceRequest(request)));
   await setMock({ strictlyFinalBroken: true });
   await refresh(page);
-  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  await expect(hedy.locator('.round-row-detail')).toHaveText(['Heat 2', 'Alternate 2']);
   await expect(card_).not.toHaveClass(/is-changed/);
   await expect(page.locator('#status-banner')).toContainText('could not be checked');
   // Both sources keep results once read, so the prelim's aren't read again at all.
@@ -600,6 +602,51 @@ test('finds a couple that first dances in a later round', async ({ page, setMock
   await setMock({ strictlyFinalScored: true });
   await refresh(page);
   await expect(lise.locator('.comp-progress')).toHaveText('final1st of 3');
+});
+
+test('tells an alternate from someone out before the results are out', async ({ page, setMock }) => {
+  // The finals' heat lists are out but the prelims' results aren't: only the website's heat list
+  // page (the wall) names the alternates, so both sources read it.
+  await setMock({ finalsListed: true });
+  await openEvent(page);
+  await addByBib(page, '3');
+  const alan = competition(card(page, 'Alan Turing'), 'Novice Jack&Jill');
+  await expect(alan.locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
+  await expect(alan.locator('.comp-progress')).toHaveText('finalAlt 1');
+  await expect(alan.locator('.round-row.is-alt')).toHaveCount(1);
+  // Rózsa follows under John's bib; Mary, neither recalled nor an alternate, is out.
+  await addByBib(page, '9');
+  await expect(competition(card(page, 'Rózsa Péter'), 'Strictly Novice').locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
+  await addByBib(page, '6');
+  await expect(competition(card(page, 'Mary Somerville'), 'Strictly Novice').locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+
+  // The final's heat list has its alternates below the heats, Alan's marked.
+  await alan.locator('.round-row', { hasText: 'final' }).click();
+  await expect(page.locator('#rounds-content .group-title')).toHaveText(['Heat 1', 'Alternates']);
+  const alternates = page.locator('#rounds-content .group', { hasText: 'Alternates' });
+  await expect(alternates.locator('.lineup-person.is-watched')).toContainText('Alan Turing');
+  await expect(alternates.locator('.lineup-tag')).toHaveText(['Alt 1']);
+  await page.locator('#rounds-back-button').click();
+
+  // Once the prelim's results are out, its callback says the same, with the score.
+  await setMock({ resultsReleased: true });
+  await refresh(page);
+  await expect(alan.locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
+  await expect(alan.locator('.comp-progress')).toHaveText('finalAlt 1 · Σ1');
+});
+
+test('keeps who was an alternate when the list of alternates can\'t be read', async ({ page, setMock }) => {
+  await setMock({ finalsListed: true });
+  await openEvent(page);
+  await addByBib(page, '3');
+  const alan = competition(card(page, 'Alan Turing'), 'Novice Jack&Jill');
+  await expect(alan.locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
+
+  await page.route(/\/wall\/102\.html/, (route) => route.fulfill({ status: 500, body: '' }));
+  await forgetRecentPages(page);
+  await refresh(page);
+  await expect(page.locator('#status-banner')).toContainText('alternates could not be checked');
+  await expect(alan.locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
 });
 
 test('stays gentle on scoring.dance when refreshing', async ({ page, source }) => {

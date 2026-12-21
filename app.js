@@ -583,20 +583,42 @@ async function fetchMarshalList(eventId, roundId) {
     if (error.kind === 'notListed') throw notListed('The heat lists for this round are not public yet.');
     throw error;
   }
-  const person = (entry) => ({
-    bib: entry?.bib === null || entry?.bib === undefined ? '' : String(entry.bib),
-    name: cleanName(entry?.name),
-    scratched: Boolean(entry?.scratched),
-    // "(1/2)": this person dances twice in the round (here for the first time).
-    twice: (String(entry?.hoh || '').match(/(\d+)\s*\/\s*(\d+)/) || []).slice(1).join('/'),
-  });
   const heats = Object.entries(list?.heats || {})
-    .map(([key, heat]) => ({ number: Number(heat?.heat ?? key), leaders: (heat?.leader || []).map(person), followers: (heat?.follower || []).map(person) }))
+    .map(([key, heat]) => ({ number: Number(heat?.heat ?? key), leaders: (heat?.leader || []).map(heatPerson), followers: (heat?.follower || []).map(heatPerson) }))
     .filter((heat) => heat.leaders.length || heat.followers.length)
     .sort((a, b) => a.number - b.number);
   if (!heats.length) throw notListed('The heat lists for this round are empty.');
   const couples = heats.every((heat) => heat.followers.length === heat.leaders.length && heat.followers.every((follower) => !follower.bib));
   return { id: String(roundId), heats, couples };
+}
+
+// Someone in a heat list (or among a round's alternates), as the source gives them.
+function heatPerson(entry) {
+  return {
+    bib: entry?.bib === null || entry?.bib === undefined ? '' : String(entry.bib),
+    name: cleanName(entry?.name),
+    scratched: Boolean(entry?.scratched),
+    // "(1/2)": this person dances twice in the round (here for the first time).
+    twice: (String(entry?.hoh || '').match(/(\d+)\s*\/\s*(\d+)/) || []).slice(1).join('/'),
+  };
+}
+
+// A round's alternates (see DataSource.alternates): [{ number, leader, follower }], in order,
+// with an empty side as null.
+async function fetchAlternates(eventId, roundId) {
+  const entries = await dataSource().alternates(eventId, roundId);
+  return (entries || [])
+    .map((entry) => ({ number: Number(entry?.number), leader: entry?.leader?.name ? heatPerson(entry.leader) : null, follower: entry?.follower?.name ? heatPerson(entry.follower) : null }))
+    .filter((entry) => entry.number > 0 && (entry.leader || entry.follower))
+    .sort((a, b) => a.number - b.number);
+}
+
+// A round's heat lists as the round view shows them: with its alternates below, as on the wall.
+// Those come from another page with the API (see DataSource.alternates); without them the heat
+// lists still show.
+async function fetchHeatListsToShow(eventId, roundId) {
+  const [list, alternates] = await Promise.all([fetchMarshalList(eventId, roundId), fetchAlternates(eventId, roundId).catch(() => [])]);
+  return { ...list, alternates };
 }
 
 // The event's round list, reduced to what the app shows and keeps offline.
@@ -783,7 +805,8 @@ async function followerRounds(rounds, couple, eventRounds, read, previous = []) 
       return heat ? { ...round, heat: `heat${heat.number}` } : { ...round, status: 'out', heat: '' };
     } catch (error) {
       if (error.kind !== 'notListed') failed = true;
-      return before ? { ...round, status: before.status, heat: before.heat } : { ...round, heat: oneHeat(round) };
+      if (!before) return { ...round, heat: oneHeat(round) };
+      return { ...round, status: before.status, heat: before.heat, ...(before.status === 'alt' ? { alternate: before.alternate } : {}) };
     }
   }));
   return { rounds: checked, failed };
@@ -993,20 +1016,85 @@ async function roundEntries(eventId, round) {
   }
 }
 
+// Who an alternate entry is for a competition someone watches: by their bib, or in a couple
+// competition by their couple's (and, if the leader dances it twice, the follower's name too).
+// Their place among the alternates, or 0.
+function alternateNumber(alternates, participant, competition) {
+  const bib = competition.coupleBib || (queryName(participant.query) ? '' : String(participant.query));
+  if (!bib) return 0;
+  const follower = competition.coupleBib && competition.coupleShared ? personKey(competition.coupleFollower) : '';
+  const entry = alternates.find((item) => (follower
+    ? item.leader?.bib === bib && personKey(item.follower?.name) === follower
+    : item.leader?.bib === bib || item.follower?.bib === bib));
+  return entry?.number || 0;
+}
+
+// Someone out of a round right after one they were in may be one of its alternates: they dance
+// it if someone recalled can't, so they are not out yet. Until the results of the round before
+// are out, only the round's heat list page says so (see DataSource.alternates), so it is read
+// for each such round; after that, the callbacks say so (see withAlternatesFromResults). A page
+// that can't be read keeps what was found last time (`previousResults`), and `failed` says so.
+async function markAlternates(eventId, eventRounds, participants, previousResults) {
+  const published = new Set(eventRounds.filter((round) => round.results_published).map((round) => String(round.id)));
+  const candidates = (competition) => competition.rounds.flatMap((round, index) => (index > 0 && round.id && round.status === 'out'
+    && competition.rounds[index - 1].status === 'in' && !published.has(String(competition.rounds[index - 1].id)) ? [index] : []));
+  const roundIds = [...new Set(participants.flatMap((participant) => participant.competitions.flatMap((competition) => candidates(competition).map((index) => competition.rounds[index].id))))];
+  let failed = false;
+  const lists = new Map(await Promise.all(roundIds.map(async (id) => {
+    try {
+      return [id, await fetchAlternates(eventId, id)];
+    } catch (error) {
+      if (error.kind !== 'notFound') failed = true;
+      return [id, null];
+    }
+  })));
+  const marked = participants.map((participant) => {
+    const before = previousResults.find((result) => result.query === participant.query);
+    return {
+      ...participant,
+      competitions: participant.competitions.map((competition) => {
+        const indexes = candidates(competition);
+        if (!indexes.length) return competition;
+        const rounds = [...competition.rounds];
+        indexes.forEach((index) => {
+          const round = rounds[index];
+          const list = lists.get(round.id);
+          const previous = before?.competitions?.find((item) => item.title === competition.title && item.coupleBib === competition.coupleBib)?.rounds?.find((item) => item.id === round.id);
+          const number = list ? alternateNumber(list, participant, competition) : previous?.status === 'alt' ? previous.alternate : 0;
+          if (number) rounds[index] = { ...round, status: 'alt', alternate: number };
+        });
+        return { ...competition, rounds };
+      }),
+    };
+  });
+  return { participants: marked, failed };
+}
+
+// Once a round's results are out, its callbacks say who the next round's alternates are, also
+// once the wall (and with it the list of alternates) has closed.
+function withAlternatesFromResults(rounds) {
+  return rounds.map((round, index) => {
+    const before = rounds[index - 1];
+    if (round.status !== 'out' || before?.status !== 'in' || before.result?.unscored) return round;
+    const number = Number((String(before.result?.state || '').match(/^alt\s*(\d+)$/i) || [])[1]);
+    return number ? { ...round, status: 'alt', alternate: number } : round;
+  });
+}
+
 // Rounds whose results page could not be loaded this time keep the result cached last time.
 function attachResults(participant, pages, previous) {
   const competitions = participant.competitions.map((competition) => {
     const previousCompetition = previous?.competitions?.find((item) => item.title === competition.title && item.coupleBib === competition.coupleBib);
     return {
       ...competition,
-      rounds: competition.rounds.map((round) => {
+      rounds: withAlternatesFromResults(competition.rounds.map((round) => {
         const previousResult = previousCompetition?.rounds?.find((item) => item.name === round.name)?.result || null;
         const page = round.status === 'in' && round.id ? pages?.get(round.id) : null;
         const result = page ? findPersonResult(page, competition.coupleBib || participant.query, competition.coupleBib ? competition.coupleFollower || participant.name : '', Boolean(competition.coupleShared), participant.name) : previousResult;
         // The leader made this round, but with their other partner.
         if (competition.coupleBib && page && result.notFound) return { ...round, status: 'out', heat: '', result: null };
         return { ...round, result };
-      }),
+      })),
     };
   });
   return { ...participant, competitions };
@@ -1021,7 +1109,8 @@ function sameParticipant(previous, next) {
     name: participant.name,
     competitions: [...(participant.competitions || [])].sort(byTitle).map((competition) => ({
       ...competition,
-      rounds: competition.rounds.map(({ id, ...round }) => ({ ...round, result: round.result || null })),
+      // In one order, as a round kept from before can have its fields in another.
+      rounds: competition.rounds.map(({ id, ...round }) => Object.fromEntries(Object.entries({ ...round, result: round.result || null }).sort(([a], [b]) => a.localeCompare(b)))),
     })),
   });
   return comparable(previous) === comparable(next);
@@ -1116,6 +1205,7 @@ async function runRefresh() {
     let failed = 0;
     let resultsFailed = false;
     let couplesFailed = false;
+    let alternatesFailed = false;
     let accountError = null;
     const results = outcomes.flatMap((outcome) => {
       const { event, queries, settled, loadedByQuery, resultPages, previousResults } = outcome;
@@ -1123,6 +1213,7 @@ async function runRefresh() {
       accountError ||= settled.find((item) => item.status === 'rejected' && isAccountError(item.reason))?.reason || null;
       resultsFailed = resultsFailed || outcome.resultsFailed;
       couplesFailed = couplesFailed || outcome.couplesFailed;
+      alternatesFailed = alternatesFailed || outcome.alternatesFailed;
       event.resultsAvailable = outcome.resultsAvailable;
       event.coupleLists = outcome.coupleCache;
       if (outcome.eventRounds) {
@@ -1152,8 +1243,9 @@ async function runRefresh() {
     renderAll();
     let resultsNote = resultsFailed ? ' Some competition results could not be loaded; cached results are shown where available.' : '';
     if (couplesFailed) resultsNote += ' Some couple competitions (Strictly, routines) could not be checked for followers; what was found before is shown.';
+    if (alternatesFailed) resultsNote += ' Some lists of alternates could not be checked; what was found before is shown.';
     if (switched.length) resultsNote += ` ${switched.join(', ')}.`;
-    if (failed || resultsFailed || couplesFailed) {
+    if (failed || resultsFailed || couplesFailed || alternatesFailed) {
       const why = accountError ? ` ${accountError.message}` : '';
       setStatus(failed ? `${failed} ${failed === 1 ? 'person' : 'people'} could not be refreshed.${why} Cached data is shown where available.${resultsNote}` : resultsNote.trim(), 'error');
     } else {
@@ -1199,6 +1291,12 @@ async function refreshEvent(event, queries, roundsRequest, previous) {
     loaded = added.participants;
     couplesFailed = couplesFailed || added.failed;
   }
+  let alternatesFailed = false;
+  if (loaded.length && eventRounds?.length) {
+    const marked = await markAlternates(eventId, eventRounds, loaded, previousResults);
+    loaded = marked.participants;
+    alternatesFailed = marked.failed;
+  }
   const resultsAvailable = eventRounds ? eventRounds.some((round) => round.results_published) : Boolean(event.resultsAvailable);
   let resultPages = null;
   let resultsFailed = resultsAvailable && !eventRounds;
@@ -1213,7 +1311,7 @@ async function refreshEvent(event, queries, roundsRequest, previous) {
     }
   }
   return {
-    event, queries, settled, previousResults, eventRounds, resultsAvailable, coupleCache, resultPages, resultsFailed, couplesFailed,
+    event, queries, settled, previousResults, eventRounds, resultsAvailable, coupleCache, resultPages, resultsFailed, couplesFailed, alternatesFailed,
     loadedByQuery: new Map(loaded.map((participant) => [participant.query, participant])),
   };
 }
@@ -1377,10 +1475,15 @@ function competitionMeta(competition) {
 
 // A competition row (with the latest round they danced on the right); its rounds fold away.
 function renderCompetition(competition, participant, collapsed) {
-  const latest = competition.rounds.filter((round) => round.status === 'in').at(-1);
+  // An alternate for the next round is still in the running, so that round is the one shown.
+  const latest = competition.rounds.filter((round) => round.status === 'in' || round.status === 'alt').at(-1);
   let progress = '<span class="comp-progress is-out">Not in a round</span>';
   if (latest) {
-    const detail = renderRoundResultChip(latest.result) || (latest.heat ? `<span class="heat">${escapeHtml(heatText(latest.heat))}</span>` : '');
+    // Once the round before is out, its callback says the same, with their score.
+    const before = competition.rounds[competition.rounds.indexOf(latest) - 1];
+    const detail = latest.status === 'alt'
+      ? (hasResult(before?.result) && before.result.kind !== 'final' && callbackOutcome(before.result).kind === 'alternate' ? renderRoundResultChip(before.result) : `<span class="round-result alternate">Alt ${escapeHtml(latest.alternate)}</span>`)
+      : renderRoundResultChip(latest.result) || (latest.heat ? `<span class="heat">${escapeHtml(heatText(latest.heat))}</span>` : '');
     progress = `<span class="comp-progress"><span class="comp-round">${escapeHtml(latest.name)}</span>${detail}</span>`;
   }
   const meta = competitionMeta(competition);
@@ -1390,7 +1493,9 @@ function renderCompetition(competition, participant, collapsed) {
   const pips = `<span class="pips" aria-hidden="true">${competition.rounds.map((round) => `<i class="pip ${round.status}${round === final ? ` final ${placeClass(round.result.placement)}` : ''}"></i>`).join('')}</span>`;
   const rounds = competition.rounds.map((round) => {
     const label = `${competition.title} ${round.name}: ${isRoundPublished(round) ? 'show results' : 'show heat lists'}`;
-    const detail = round.status === 'in' ? escapeHtml(heatText(round.heat) || 'In') : round.status === 'out' ? 'Out' : 'Not out yet';
+    const detail = round.status === 'in' ? escapeHtml(heatText(round.heat) || 'In')
+      : round.status === 'alt' ? `Alternate ${escapeHtml(round.alternate)}`
+      : round.status === 'out' ? 'Out' : 'Not out yet';
     return `<li><button class="round-row round-link is-${round.status}" type="button" data-open-round="${escapeHtml(round.id || '')}" data-bib="${escapeHtml(participant.query)}" data-heat="${escapeHtml((String(round.heat || '').match(/\d+/) || [''])[0])}" aria-label="${escapeHtml(label)}"><span class="round-row-name">${escapeHtml(round.name)}</span><span class="round-row-detail">${detail}</span>${round.status === 'in' ? renderRoundResultChip(round.result) : ''}${CHEVRON_RIGHT}</button></li>`;
   }).join('');
   return `<section class="competition"><div class="comp-row"><div class="comp-main"><h3 class="competition-title">${escapeHtml(competition.title)}</h3>${meta ? `<p class="meta-line">${meta}</p>` : ''}</div>${pips}${progress}</div>${rounds ? `<div class="comp-rounds collapsible"${collapsed ? ' inert' : ''}><div><ul class="round-rows">${rounds}</ul></div></div>` : ''}</section>`;
@@ -2275,7 +2380,7 @@ function loadRoundDetail(roundId, force = false) {
   if (!force && cached?.kind === kind) return;
   const current = state;
   roundErrors.delete(roundId);
-  const request = (kind === 'results' ? fetchRoundResults(event.eventId, roundId) : fetchMarshalList(event.eventId, roundId))
+  const request = (kind === 'results' ? fetchRoundResults(event.eventId, roundId) : fetchHeatListsToShow(event.eventId, roundId))
     .then((data) => {
       if (state !== current) return;
       event.roundCache = { ...(event.roundCache || {}), [roundId]: { kind, fetchedAt: new Date().toISOString(), data } };
@@ -2437,8 +2542,11 @@ function renderMarshalList(data) {
   const heatHasWatched = (heat) => [...heat.leaders, ...heat.followers].some((person) => matchWatched(person));
   const heatHas = (heat, bib) => [...heat.leaders, ...heat.followers].some((person) => matchWatched(person) === bib);
   const requested = Number(roundsParams.get('heat'));
+  const alternates = data.alternates || [];
+  const isAlternate = (bib) => alternates.some((item) => [item.leader, item.follower].some((person) => person && matchWatched(person) === bib));
+  // Opened for one of the alternates, the first heat is shown, with the alternates below it.
   const heat = data.heats.find((item) => item.number === requested)
-    || (focusBib && data.heats.find((item) => heatHas(item, focusBib)))
+    || (focusBib && !isAlternate(focusBib) && data.heats.find((item) => heatHas(item, focusBib)))
     || data.heats.find(heatHasWatched)
     || data.heats[0];
   const tabs = data.heats.length > 1 ? `<div class="tabs heat-tabs" role="tablist" aria-label="Heat">${data.heats.map((item) => `<button class="tab" type="button" role="tab" aria-selected="${item === heat}" data-heat-tab="${item.number}">Heat ${item.number}${heatHasWatched(item) ? '<span class="heat-dot" aria-label=" (your people dance here)"></span>' : ''}</button>`).join('')}</div>` : '';
@@ -2463,7 +2571,35 @@ function renderMarshalList(data) {
   }
   const twiceNote = [...heat.leaders, ...heat.followers].some((person) => person.twice) ? '<p class="field-note lineup-note">1/2 and 2/2 mark people who dance twice in this round.</p>' : '';
   const heading = `<h2 class="group-title">Heat ${heat.number}${data.heats.length > 1 ? ` <span class="of-heats">of ${data.heats.length}</span>` : ''}</h2>`;
-  return `${tabs}<section class="group">${heading}<div class="panel lineup-panel">${body}</div>${twiceNote}</section>`;
+  return `${tabs}<section class="group">${heading}<div class="panel lineup-panel">${body}</div>${twiceNote}</section>${renderAlternates(data, matchWatched, focusBib)}`;
+}
+
+// The alternates below the heats, as on the wall: whoever is first in line dances if someone
+// recalled can't. Couples as a row each, everyone else in the column of their role.
+function renderAlternates(data, matchWatched, focusBib) {
+  const alternates = data.alternates || [];
+  if (!alternates.length) return '';
+  const tag = (number) => `<span class="lineup-tag">Alt ${number}</span>`;
+  let body;
+  if (data.couples) {
+    body = `<ol class="lineup couples">${alternates.filter((entry) => entry.leader).map(({ number, leader, follower }) => {
+      const lead = personEntry(leader, matchWatched);
+      const follow = follower ? personEntry({ ...follower, bib: '' }, matchWatched) : {};
+      const watched = [lead.watched, follow.watched].find((key) => key && key === focusBib) || lead.watched || follow.watched;
+      return `<li class="lineup-person${watched ? ' is-watched' : ''}"${watched ? ` data-focus-key="${escapeHtml(watched)}"` : ''}><span class="lineup-bib">${escapeHtml(leader.bib)}</span><span class="lineup-name">${escapeHtml(leader.name)}${follower ? ` <span class="lineup-amp">&amp;</span> ${escapeHtml(follower.name)}` : ''}</span>${tag(number)}</li>`;
+    }).join('')}</ol>`;
+  } else {
+    const column = (title, role) => {
+      const people = alternates.filter((entry) => entry[role]);
+      const items = people.map(({ number, [role]: person }) => {
+        const entry = personEntry(person, matchWatched);
+        return `<li class="${entry.classes}"${entry.watched ? ` data-focus-key="${escapeHtml(entry.watched)}"` : ''}>${entry.html}${tag(number)}</li>`;
+      });
+      return `<section class="lineup-column"><h4 class="lineup-title">${title} <span>${people.length}</span></h4><ol class="lineup">${items.join('')}</ol></section>`;
+    };
+    body = `<div class="lineup-columns">${column('Leaders', 'leader')}${column('Followers', 'follower')}</div>`;
+  }
+  return `<section class="group"><h2 class="group-title">Alternates</h2><div class="panel lineup-panel">${body}</div><p class="field-note lineup-note">If someone recalled can't dance, the alternates step in, in this order.</p></section>`;
 }
 
 function shortMark(value, kind) {

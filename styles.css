@@ -160,6 +160,8 @@ input:focus, textarea:focus { border-color: var(--mint-strong); box-shadow: 0 0 
 .pip.in { background: var(--mint-strong); border-color: var(--mint-strong); }
 /* A round not out yet keeps the plain grey ring. Out of a round: a red ring, like the red "Out" on the expanded card. It stays hollow, so it differs from the filled green dots by shape and not only by colour. */
 .pip.out { border-color: var(--out-ink); }
+/* An alternate for a round: an amber ring, half filled, as they are half in it. */
+.pip.alt { background: linear-gradient(to top, var(--amber) 50%, transparent 50%); border-color: var(--amber); }
 .pip.final[class*="place-"] { width: 9px; height: 9px; border-color: transparent; }
 .pip.place-1 { background: var(--gold); } .pip.place-2 { background: var(--silver); } .pip.place-3 { background: var(--bronze); }
 .pip.place-4, .pip.place-5 { background: var(--honor); }
@@ -186,6 +188,8 @@ button.round-row:active { background: var(--row-active); }
 /* Their heat: a dark green, and "Out": a dark red, so both stand apart from the grey "Not out yet". */
 .round-row.is-in .round-row-detail { color: var(--in-ink); font-weight: 600; }
 .round-row.is-out .round-row-detail { color: var(--out-ink); font-weight: 600; }
+/* "Alternate 1": amber, like the alternate callbacks in results. */
+.round-row.is-alt .round-row-detail { color: var(--amber); font-weight: 600; }
 .row-chevron { flex: none; width: 16px; height: 16px; margin-right: -2px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 /* All rounds: the round on the left, its state and time on the right. */
 .panel.round-rows { --indent: 14px; }

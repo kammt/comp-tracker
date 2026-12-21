@@ -11,6 +11,7 @@
 //   participant()    /events/<id>/wall?q=<bib> (the competitor card)
 //   roundResult()    /events/<id>/results/<round>.html
 //   heatList()       /events/<id>/wall/<round>.html
+//   alternates()     /events/<id>/wall/<round>.html (its Alternates card; ApiSource asks here too)
 //
 // Once an event is over, scoring.dance closes its wall: every /wall address redirects to the
 // results (event 467 did within a week). So pages are recognised by what they contain, which
@@ -402,9 +403,17 @@ class HtmlSource extends DataSource {
     return {
       heats: count ? heats : null,
       num_heats: count,
+      alternates: kind === 'wall' ? siteAlternates(doc) : [],
       published: published || kind === 'results',
       result: { id: siteNumber(roundId), name: siteText(doc.querySelector('#anzeige h2')), num_heats: count, heats },
     };
+  }
+
+  // ---- Alternates (no API call; see DataSource) ----
+
+  // Read every time: an alternate can be called up, or the list change, until the round starts.
+  async alternates(eventId, roundId) {
+    return (await this.heatPage(eventId, roundId)).alternates;
   }
 
   // ---- participant.search ----
@@ -579,7 +588,7 @@ function siteStructuredData(doc) {
 // follower: [person] } }. Each heat is a card headed "Heat 1 of 3"; a round with one heat has
 // no heading. Couples are a row each (a follower without a bib of their own), a Switch prelim
 // is one column of dancers (event 474's), which the API lists as leaders. The extra card of a
-// final's alternates is no heat; the API leaves them out too.
+// semi's or final's alternates is no heat (see siteAlternates); the API leaves them out.
 function siteHeats(doc) {
   const heats = {};
   doc.querySelectorAll('#anzeige .card').forEach((card) => {
@@ -602,6 +611,27 @@ function siteHeats(doc) {
     heats[number] = heat;
   });
   return heats;
+}
+
+// The Alternates card that a semi's or final's heat list ends with: a row per place, "ALT1" in
+// the middle column between the leader (bib, name) and the follower (bib, name), either of which
+// can be empty (event 474's Novice semi had a third follower alternate but no third leader).
+// A couple competition's alternates are couples, their followers without a bib (event 476's
+// Chocolate contest semi), as in its heats. [{ number, leader, follower }], people as in heats.
+function siteAlternates(doc) {
+  const card = [...doc.querySelectorAll('#anzeige .card')].find((item) => /^alternates$/i.test(siteText(item.querySelector('.card-header'))));
+  if (!card) return [];
+  return [...card.querySelectorAll('table.wall-list tbody tr')].map((row) => {
+    const cells = [...row.children];
+    const middle = cells.findIndex((cell) => cell.classList.contains('wall-num'));
+    const number = Number((siteText(cells[middle]).match(/alt\s*(\d+)/i) || [])[1]);
+    if (middle < 2 || !number) return null;
+    return {
+      number,
+      leader: sitePerson(cells[middle - 1], cells[middle - 2], row),
+      follower: cells[middle + 2] ? sitePerson(cells[middle + 2], cells[middle + 1], row) : null,
+    };
+  }).filter(Boolean);
 }
 
 // A name cell (and the bib cell before it) as { bib, name, scratched, hoh }. Someone dancing

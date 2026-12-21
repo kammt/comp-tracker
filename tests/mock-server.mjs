@@ -29,6 +29,9 @@ const SWINGPOINTS_LOGIN = { email: 'dancer@example.com', password: 'correct hors
 const INITIAL_STATE = {
   // The prelims' results and the finals' heat lists are out.
   resultsReleased: false,
+  // The finals' heat lists are out, with their alternates on the website, but the prelims'
+  // results aren't yet (as event 476's Chocolate contest semi was).
+  finalsListed: false,
   // The event is over and the website has closed its wall: every wall page redirects to the
   // results without letting other origins read the redirect (as event 393's does), so the
   // browser sees a failed request. The API still gives the heat lists.
@@ -174,14 +177,19 @@ function eventsList() {
   ];
 }
 
+// Whether the finals' heat lists are out.
+function finalsOut(state) {
+  return state.resultsReleased || state.finalsListed;
+}
+
 function roundsList(state) {
   const start = (time) => ({ iso8601: `2026-11-24T${time}:00+01:00`, hidden: false });
   // Like the real API at times, a final comes before its prelim; the app puts them in order.
   return [
-    { id: FINAL, name: 'Novice Jack&Jill final', heats: state.resultsReleased ? 1 : 0, results_published: state.jackJillFinalScored, start: start('18:00') },
+    { id: FINAL, name: 'Novice Jack&Jill final', heats: finalsOut(state) ? 1 : 0, results_published: state.jackJillFinalScored, start: start('18:00') },
     { id: PRELIM, name: 'Novice Jack&Jill prelim', heats: 3, results_published: state.resultsReleased, start: start('10:00') },
     { id: STRICTLY_PRELIM, name: 'Strictly Novice prelim', heats: 2, results_published: state.resultsReleased, start: start('12:00') },
-    { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: state.resultsReleased ? 1 : 0, results_published: state.strictlyFinalScored || state.strictlyFinalUnjudged, start: start('19:00') },
+    { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: finalsOut(state) ? 1 : 0, results_published: state.strictlyFinalScored || state.strictlyFinalUnjudged, start: start('19:00') },
     { id: ROUTINES_FINAL, name: 'Routines final', heats: 1, results_published: false, start: start('20:00') },
     ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: 1, results_published: false, start: start('21:00') }] : []),
   ];
@@ -226,7 +234,7 @@ function participantInfo(bib, state) {
   if (person.heat) {
     const rounds = [{ id: PRELIM, type: 'prelim', is_in: true, heats: [heatOf(bib, state)] }];
     // Ada and Grace made the final.
-    if (state.resultsReleased && (bib === '1' || bib === '2')) rounds.push({ id: FINAL, type: 'final', is_in: true, heats: [1] });
+    if (finalsOut(state) && (bib === '1' || bib === '2')) rounds.push({ id: FINAL, type: 'final', is_in: true, heats: [1] });
     const partner = bib === '1' && state.jackJillPartnerNamed ? PEOPLE[4].name : '';
     competitions.push({ name: 'Novice Jack&Jill', role: person.role, partner_name: partner, rounds });
   }
@@ -235,7 +243,7 @@ function participantInfo(bib, state) {
   const strictly = strictlyCouples(state).filter((couple) => String(couple.leader) === bib);
   if (strictly.length) {
     const rounds = [{ id: STRICTLY_PRELIM, type: 'prelim', is_in: true, heats: strictly.map((couple) => couple.heat).sort() }];
-    if (state.resultsReleased && strictly.some((couple) => couple.final)) rounds.push({ id: STRICTLY_FINAL, type: 'final', is_in: true, heats: [1] });
+    if (finalsOut(state) && strictly.some((couple) => couple.final)) rounds.push({ id: STRICTLY_FINAL, type: 'final', is_in: true, heats: [1] });
     competitions.push(coupleCompetition('Strictly Novice', strictly[0], rounds));
   }
   const advanced = state.advancedAdded && ADVANCED.find((couple) => String(couple.leader) === bib);
@@ -277,12 +285,12 @@ function marshList(roundId, state) {
     }
     // Ada and Grace made the final (the round list gives it its one heat from then on).
     case String(FINAL):
-      return state.resultsReleased ? ok({ heats: { 1: { heat: 1, leader: [{ bib: 1, name: PEOPLE[1].name }], follower: [{ bib: 2, name: PEOPLE[2].name }] } } }) : notPublic();
+      return finalsOut(state) ? ok({ heats: { 1: { heat: 1, leader: [{ bib: 1, name: PEOPLE[1].name }], follower: [{ bib: 2, name: PEOPLE[2].name }] } } }) : notPublic();
     case String(STRICTLY_PRELIM): return ok({ heats: coupleHeats(strictlyCouples(state)) });
     case String(STRICTLY_FINAL): {
       if (state.strictlyFinalBroken) return apiError(500, 'Internal error');
       const finalists = strictlyCouples(state).filter((couple) => couple.final).map((couple) => ({ ...couple, heat: 1 }));
-      return state.resultsReleased ? ok({ heats: coupleHeats(state.charlesTwiceInPrelim ? finalists : [...finalists, SECOND_COUPLE]) }) : notPublic();
+      return finalsOut(state) ? ok({ heats: coupleHeats(state.charlesTwiceInPrelim ? finalists : [...finalists, SECOND_COUPLE]) }) : notPublic();
     }
     case String(ADVANCED_PRELIM): return state.advancedAdded ? ok({ heats: coupleHeats(ADVANCED) }) : notPublic();
     case String(ROUTINES_FINAL):
@@ -290,6 +298,21 @@ function marshList(roundId, state) {
       return state.routinesListed ? ok({ heats: coupleHeats(ROUTINES) }) : notPublic();
     default: return notPublic();
   }
+}
+
+// A round's alternates, which only the website names (the API has no call for them): Alan, whose
+// prelim callback is "alt1", for the Jack&Jill final, and Rózsa with John, likewise, for the
+// Strictly's (with charlesTwiceInPrelim, Charles with Hedy after them, as "alt2").
+// [{ number, leader, follower }], each side a person as in marshList or null.
+function alternatesOf(roundId, state) {
+  if (!finalsOut(state)) return [];
+  if (roundId === String(FINAL)) return [{ number: 1, leader: { bib: 3, name: PEOPLE[3].name }, follower: null }];
+  if (roundId === String(STRICTLY_FINAL)) {
+    const couple = (number, { leader, follower }) => ({ number, leader: { bib: leader, name: PEOPLE[leader].name }, follower: { bib: null, name: follower } });
+    const [, rozsa, , hedy] = STRICTLY;
+    return state.charlesTwiceInPrelim ? [couple(1, rozsa), couple(2, hedy)] : [couple(1, rozsa)];
+  }
+  return [];
 }
 
 function roundResult(roundId, state) {
@@ -329,7 +352,7 @@ function roundResult(roundId, state) {
     const row = (couple, total, prelimscores, rowState) => ({ dancer: dancer(couple.leader), partner: { bib: null, fullname: couple.follower }, total, prelimscores, state: rowState });
     const [grace, rozsa, mary, hedy] = STRICTLY;
     const rows = state.charlesTwiceInPrelim
-      ? [row(grace, 2, ['YES', 'YES'], 'cb'), row(SECOND_COUPLE, 2, ['YES', 'YES'], 'cb'), row(rozsa, 1, ['A1', 'NO'], 'alt1'), row(hedy, 1, ['NO', 'A1'], 'alt1'), row(mary, 0, ['NO', 'NO'], '')]
+      ? [row(grace, 2, ['YES', 'YES'], 'cb'), row(SECOND_COUPLE, 2, ['YES', 'YES'], 'cb'), row(rozsa, 1, ['A1', 'NO'], 'alt1'), row(hedy, 1, ['NO', 'A2'], 'alt2'), row(mary, 0, ['NO', 'NO'], '')]
       : [row(grace, 2, ['YES', 'YES'], 'cb'), row(hedy, 2, ['YES', 'YES'], 'cb'), row(rozsa, 1, ['A1', 'NO'], 'alt1'), row(mary, 0, ['NO', 'NO'], '')];
     return ok({ is_final: false, lists: [{ judges: JUDGES, rows }] });
   }
@@ -576,9 +599,19 @@ function siteHeatTable(heat) {
   return `<div class="table-responsive"><table class="table table-sm wall-list mb-0"><thead class="text-dark"><tr><th class="wall-bib">Bib</th><th>Leader</th><th class="wall-num">#</th><th class="wall-bib">Bib</th><th>Follower</th></tr></thead><tbody class="text-dark">${rows}</tbody></table></div>`;
 }
 
+// The card of a round's alternates below its heats: a row per place, "ALT1" between the leader
+// and the follower, an empty side as empty cells, and no table header (event 474's).
+function siteAlternatesCard(alternates) {
+  if (!alternates.length) return '';
+  const cells = (person) => (person ? `<td class="wall-bib">${person.bib ? `#${escapeHtml(person.bib)}` : ''}</td><td>${escapeHtml(person.name)}</td>` : '<td class="wall-bib"></td><td></td>');
+  const rows = alternates.map((entry) => `<tr class="bg-light">${cells(entry.leader)}<td class="wall-num"><span class="badge badge-secondary">ALT${entry.number}</span></td>${cells(entry.follower)}</tr>`).join('');
+  return `<div class="card mb-4"><div class="card-header"><h3 class="h6 mb-0">Alternates</h3></div><div class="card-body p-2 p-sm-3"><div class="table-responsive"><table class="table table-sm wall-list mb-0"><tbody class="text-dark">${rows}</tbody></table></div></div></div>`;
+}
+
 // A round's heat lists (wall/<round>.html): the round's name, a link to its results once they
-// are out, and a card per heat, headed "Heat 1 of 3" unless the round has only one.
-function siteHeatList(event, rounds, round, body) {
+// are out, a card per heat, headed "Heat 1 of 3" unless the round has only one, and the card
+// of its alternates.
+function siteHeatList(event, rounds, round, body, alternates = []) {
   const back = '<div class="d-md-none text-right my-2"><a href="#wallnav" class="small">All competitions <i class="far fa-arrow-down"></i></a></div>';
   if (body.err?.id === 87) {
     const note = `${back}\n<div class="alert alert-warning my-3">This marshalling list is not published yet. <a href="/enUS/events/${event.id}/wall" class="alert-link">Back to the overview</a></div>`;
@@ -591,7 +624,7 @@ function siteHeatList(event, rounds, round, body) {
     const header = heats.length > 1 ? `<div class="card-header"><h3 class="h6 mb-0">Heat ${heat.heat} <small class="text-muted fw-normal">of ${heats.length}</small></h3></div>` : '';
     return `<div class="card mb-4">${header}<div class="card-body p-2 p-sm-3">${siteHeatTable(heat)}</div></div>`;
   }).join('');
-  const content = `${back}\n<div class="d-flex flex-wrap align-items-center justify-content-between mt-2 mb-3"><h2 class="h5 mb-0">${escapeHtml(round.name)}</h2>${results}</div>${cards}`;
+  const content = `${back}\n<div class="d-flex flex-wrap align-items-center justify-content-between mt-2 mb-3"><h2 class="h5 mb-0">${escapeHtml(round.name)}</h2>${results}</div>${cards}${siteAlternatesCard(alternates)}`;
   return [200, siteWall(event, rounds, { active: round.id, content })];
 }
 
@@ -719,7 +752,7 @@ function sitePageFor(path, params, state) {
     }
     const round = roundOf(rest);
     if (!round) return siteHeatList(event, rounds, { id: rest.replace(/\.html$/, ''), name: '' }, notPublic());
-    return siteHeatList(event, rounds, round, scoringDance('round.marshlist', apiParams({ round: String(round.id) }), state));
+    return siteHeatList(event, rounds, round, scoringDance('round.marshlist', apiParams({ round: String(round.id) }), state), alternatesOf(String(round.id), state));
   }
   if (!rest) return siteResultsIndex(event, rounds);
   const round = roundOf(rest);

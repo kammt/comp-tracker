@@ -13,7 +13,8 @@
 //
 // Failures are Errors with a `kind` the app can act on (and a message it can show):
 //   'notFound'      no such event, round or bib (API error 95 / HTTP 404)
-//   'notPublished'  results are listed but the event still withholds them (API error 42 / 403)
+//   'notPublished'  results are listed but the event still withholds them (API error 42, or 43
+//                   for one round's / 403)
 //   'notListed'     the round's heat lists are not public (yet) (API error 87 / 410)
 //   'auth'          the API key is missing or not accepted
 //   'quota'         the API plan's request limit is used up
@@ -52,6 +53,16 @@ class DataSource {
   // participant.search: { results: [{ bib, name }], count }. `q` '%' matches everyone.
   async search(eventId, q, limit) { throw this.unimplemented('search'); }
 
+  // The alternates of a round: who dances if someone recalled to it can't, in order. [{ number,
+  // leader: person | null, follower: person | null }], people as in heatList. The API has no
+  // call for them: round.marshlist and marshalling.list name only the dancers recalled, and
+  // rounds.list (`cut.alt`) only how many alternates there are. Round results say who they are,
+  // but only once published, often long after the round they stand in for (event 476 held back
+  // its Chocolate contest's results while its semi's alternates were on the wall). Only the
+  // round's heat list page on the website names them, from the moment its heats are out, so
+  // every source reads them there.
+  async alternates(eventId, roundId) { throw this.unimplemented('alternates'); }
+
   unimplemented(method) {
     return dataSourceError('unsupported', `This data source can't do ${method}.`);
   }
@@ -76,7 +87,8 @@ const API_EVENTS_MEMO_MS = 60000;
 
 // scoring.dance's own errors, as `err.id`. They can come with HTTP 200; RapidAPI documents them
 // with an HTTP status as well (see API_ERROR_STATUSES).
-const API_ERROR_KINDS = { 95: 'notFound', 42: 'notPublished', 87: 'notListed' };
+// 43 is "Round results not published yet" (event 476's Chocolate contest rounds, December 2026).
+const API_ERROR_KINDS = { 95: 'notFound', 42: 'notPublished', 43: 'notPublished', 87: 'notListed' };
 const API_ERROR_STATUSES = { 404: 'notFound', 403: 'notPublished', 410: 'notListed' };
 
 // Calls /<method>.json under `baseUrl` with the documented query parameters. Without a
@@ -130,6 +142,13 @@ class ApiSource extends DataSource {
 
   search(eventId, q, limit) {
     return this.get('participant.search', { event: eventId, q, limit });
+  }
+
+  // The API doesn't name a round's alternates (see DataSource), so they come from the website,
+  // whose pages any origin can read. Its own HtmlSource keeps that apart from the API's data.
+  alternates(eventId, roundId) {
+    this.website ||= new HtmlSource();
+    return this.website.alternates(eventId, roundId);
   }
 
   // A call's `result`. Within `memoMs` of an answer (and while one is on its way) the same call
