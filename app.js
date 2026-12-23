@@ -127,7 +127,6 @@ const elements = {
   proxySettings: document.querySelector('#proxy-settings'),
   proxyAddress: document.querySelector('#proxy-address'),
   proxyNote: document.querySelector('#proxy-note'),
-  proxyPreset: document.querySelector('#proxy-preset'),
   apiUrlSettings: document.querySelector('#api-url-settings'),
   apiUrl: document.querySelector('#api-url'),
   apiUrlNote: document.querySelector('#api-url-note'),
@@ -3381,7 +3380,6 @@ elements.bulkForm.addEventListener('submit', (event) => {
 // "Happening now") reads from the new source. What the watch list shows until then is
 // scoring.dance's data either way.
 
-const ALLORIGINS_PROXY = 'https://api.allorigins.win/raw?url=';
 // Counts connection tests, so one that finishes after the settings changed shows nothing.
 let connectionTest = 0;
 
@@ -3525,10 +3523,6 @@ elements.apiKeyToggle.addEventListener('click', () => {
   elements.apiKey.type = show ? 'text' : 'password';
   elements.apiKeyToggle.setAttribute('aria-pressed', String(show));
   elements.apiKeyToggle.setAttribute('aria-label', show ? 'Hide key' : 'Show key');
-});
-elements.proxyPreset.addEventListener('click', () => {
-  elements.proxyAddress.value = ALLORIGINS_PROXY;
-  saveSettingsField(elements.proxyAddress);
 });
 elements.testConnection.addEventListener('click', runConnectionTest);
 

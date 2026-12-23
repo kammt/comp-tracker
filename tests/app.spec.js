@@ -1232,7 +1232,7 @@ test('reads the API from a custom address once it is a web address', async ({ pa
   await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
 });
 
-test('fills in allorigins.win as the website\'s proxy', async ({ page, mockUrl }) => {
+test('saves a proxy for the website', async ({ page, mockUrl }) => {
   await useWebsite(page, mockUrl);
   await page.goto('/#settings');
   await expect(page.locator('#proxy-address')).toBeHidden();
@@ -1244,8 +1244,8 @@ test('fills in allorigins.win as the website\'s proxy', async ({ page, mockUrl }
   await expect(page.locator('#proxy-note')).toHaveText('Enter an address that starts with https:// or http://.');
   await expect(page.locator('#proxy-address')).toHaveAttribute('aria-invalid', '');
 
-  await page.getByRole('button', { name: 'Use allorigins.win' }).click();
-  await expect(page.locator('#proxy-address')).toHaveValue('https://api.allorigins.win/raw?url=');
+  await page.locator('#proxy-address').fill('https://api.allorigins.win/raw?url=');
+  await page.locator('#proxy-address').press('Enter');
   await expect(page.locator('#proxy-address')).not.toHaveAttribute('aria-invalid');
   expect(await savedDataSource(page)).toMatchObject({ kind: 'html', proxy: 'https://api.allorigins.win/raw?url=' });
   expect(await page.evaluate(() => dataSource().proxy)).toBe('https://api.allorigins.win/raw?url=');
