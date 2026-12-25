@@ -359,8 +359,8 @@ html, body { overscroll-behavior-y: contain; }
 .dialog h2 { font-size: 1.4rem; }
 .dialog-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .dialog-actions { display: grid; gap: 10px; }
-/* Add-person dialog: sits at the top so the phone keyboard does not cover the suggestions. */
-#add-dialog { margin-top: max(16px, env(safe-area-inset-top)); }
+/* Dialogs with a text field sit at the top, so the phone keyboard does not cover them. */
+#add-dialog, #favourite-dialog { margin-top: max(16px, env(safe-area-inset-top)); }
 /* Status line and its button share a row when the text is short. */
 .roster-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .roster-status .dialog-copy { flex: 1 1 12em; margin: 0; }
