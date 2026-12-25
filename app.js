@@ -89,6 +89,21 @@ const elements = {
   reorderDialog: document.querySelector('#reorder-dialog'),
   reorderList: document.querySelector('#reorder-list'),
   favouritesView: document.querySelector('#favourites-view'),
+  favouritesBack: document.querySelector('#favourites-back-button'),
+  favouritesSub: document.querySelector('#favourites-sub'),
+  favouritesChoice: document.querySelector('#favourites-choice'),
+  favouritesModeButtons: [...document.querySelectorAll('[data-favourites-mode]')],
+  addFavourite: document.querySelector('#add-favourite-button'),
+  favouriteDialog: document.querySelector('#favourite-dialog'),
+  favouriteForm: document.querySelector('#favourite-form'),
+  favouriteDialogTitle: document.querySelector('#favourite-dialog-title'),
+  favouriteDialogCopy: document.querySelector('#favourite-dialog-copy'),
+  favouriteQuery: document.querySelector('#favourite-query'),
+  favouriteFormNote: document.querySelector('#favourite-form-note'),
+  favouriteSubmit: document.querySelector('#favourite-submit'),
+  favouriteSubmitLabel: document.querySelector('#favourite-submit-label'),
+  favouriteClear: document.querySelector('#favourite-clear'),
+  closeFavouriteDialog: document.querySelector('#close-favourite-dialog'),
   favouritesRefresh: document.querySelector('#favourites-refresh-button'),
   favouritesStatus: document.querySelector('#favourites-status'),
   favouritesNote: document.querySelector('#favourites-note'),
@@ -1499,7 +1514,7 @@ function renderResults() {
     const bodyId = `person-body-${index}`;
     const changedTime = showChangeTime && participant.changedAt ? ` · ${escapeHtml(formatTime(participant.changedAt, true))}` : '';
     return `
-    <article class="participant${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}${mine.has(participant.query) ? ' is-me' : ''}" data-person="${escapeHtml(participant.query)}">
+    <article class="participant swipe-row${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}${mine.has(participant.query) ? ' is-me' : ''}" data-person="${escapeHtml(participant.query)}">
       <button class="swipe-delete" type="button" data-swipe-delete="${escapeHtml(participant.query)}" tabindex="-1" aria-hidden="true">${TRASH_ICON}</button>
       <div class="swipe-track">
       <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button>${eventTag(keyEvent(participant.query), 'participant-event')}</h2>${mine.has(participant.query) ? '<span class="you-label">You</span>' : ''}${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
@@ -2347,7 +2362,7 @@ elements.confirmForm.addEventListener('submit', (event) => {
   if (pendingSignOut) {
     pendingSignOut = false;
     elements.confirmDialog.close();
-    signOutOfSwingPoints();
+    forgetFavourites();
     return;
   }
   if (pendingRemoval) {
@@ -2867,7 +2882,7 @@ elements.showResults.addEventListener('click', () => navigate('#results', 'dashb
 elements.roundsBack.addEventListener('click', () => goBack('#rounds'));
 window.addEventListener('popstate', route);
 
-// ---- Favourites: the dancers you follow on SwingPoints ----
+// ---- Favourites: the dancers you follow on SwingPoints, or a list of your own ----
 // SwingPoints (the WSDC points app) has no public API. This is the GraphQL API its own app
 // uses; it accepts calls from any website (CORS), so CompTracker talks to it directly.
 const SWINGPOINTS_URL = window.COMPTRACKER_SWINGPOINTS_URL || 'https://swingpoints-prod.herokuapp.com/graphql';
@@ -2887,18 +2902,32 @@ const SWINGPOINTS_FOLLOWED = `query FollowedDancers($first: Int, $after: String)
 // The dancer the account is linked to: the WSDC number set as "your profile" in the SwingPoints app.
 const SWINGPOINTS_PROFILE = `query ProfileDancer { getUser { profileDancer { ${SWINGPOINTS_DANCER_FIELDS} } } }`;
 
-// Favourites outlive the event, so they have their own record and a reset keeps them. Besides the
-// followed `dancers`, it holds `me`: the account's own dancer, or null if it has none set.
+// Favourites outlive the event, so they have their own record and a reset keeps them. Its `mode`
+// says where they come from, one or the other, never both:
+// - 'swingpoints': the `dancers` followed on SwingPoints, as of `syncedAt`, and `me`: the account's
+//   own dancer, or null if it has none set. Lists saved before there was a choice are these.
+// - 'local': `dancers` added here, by name or WSDC number, and `me`: the dancer set as you, or
+//   null. Never empty: once neither is left, the list is removed.
+// With no list, the Favourites page asks which to use.
 let favourites = readFavourites();
+// The way picked on that page before there is a list to save: null while choosing, then
+// 'swingpoints' (signing in) or 'local' (adding the first dancer or yourself). Never saved, so leaving
+// without a list asks again next time.
+let favouritesChoice = null;
 // The saved login's email: undefined until the vault has been read, null when there is none.
 let savedLoginEmail;
 let loginLookup = null;
 let favouritesSync = null;
+// The WSDC number being looked up for your own list, so a second Add waits for it; dropped when
+// it no longer counts.
+let favouritesLookup = null;
 
 function readFavourites() {
   try {
     const stored = JSON.parse(localStorage.getItem(FAVOURITES_KEY));
-    return stored && Array.isArray(stored.dancers) ? stored : null;
+    if (!stored || !Array.isArray(stored.dancers)) return null;
+    if (stored.mode === 'local') return stored.dancers.length || stored.me ? { ...stored, me: stored.me || null } : null;
+    return { ...stored, mode: 'swingpoints' };
   } catch (error) {
     return null;
   }
@@ -3070,9 +3099,16 @@ function lookUpSavedLogin() {
 
 function openFavouritesView() {
   showView('favourites', 'favourites');
-  if (!favouritesSync) setStatus('', 'info', elements.favouritesStatus);
+  if (!favouritesSync && !favouritesLookup) setStatus('', 'info', elements.favouritesStatus);
   lookUpSavedLogin();
   renderFavourites();
+}
+
+// Where the favourites come from: the saved list's, a saved login's, or the one being set up.
+function favouritesMode() {
+  if (favourites) return favourites.mode;
+  if (savedLoginEmail) return 'swingpoints';
+  return favouritesChoice;
 }
 
 // Names compared as their words in any order, without accents or case.
@@ -3087,10 +3123,23 @@ function nameKey(name) {
 function renderFavourites() {
   const loginKnown = savedLoginEmail !== undefined;
   const hasLogin = Boolean(savedLoginEmail);
-  const dancers = followedDancers();
-  elements.swingPointsForm.hidden = !loginKnown || hasLogin;
+  const mode = favouritesMode();
+  // Until the saved login has been looked up, it may yet make this SwingPoints'.
+  elements.favouritesChoice.hidden = !loginKnown || Boolean(mode);
+  // Back to the choice, as long as nothing has been saved yet.
+  elements.favouritesBack.hidden = !mode || Boolean(favourites) || hasLogin;
+  elements.favouritesSub.hidden = !mode;
+  elements.favouritesSub.textContent = mode === 'local' ? 'My own list' : 'From SwingPoints';
+  elements.swingPointsForm.hidden = mode !== 'swingpoints' || !loginKnown || hasLogin;
+  elements.addFavourite.hidden = mode !== 'local';
   elements.favouritesRefresh.hidden = !hasLogin;
   elements.favouritesAccount.hidden = !hasLogin && !favourites;
+  renderFavouritesBusy();
+  if (mode === 'local') {
+    renderLocalFavourites();
+    return;
+  }
+  const dancers = followedDancers();
   elements.swingPointsSignOut.textContent = hasLogin ? 'Log out' : 'Remove';
   elements.swingPointsStorageNote.textContent = canStoreLogin()
     ? 'Your login is stored encrypted on this device only and is sent to nobody but SwingPoints.'
@@ -3099,13 +3148,12 @@ function renderFavourites() {
   if (favourites) note.push(`${dancers.length} dancer${dancers.length === 1 ? '' : 's'}`, `synced ${formatTime(favourites.syncedAt)}`);
   if (hasLogin) note.push(`signed in as ${savedLoginEmail}`);
   elements.favouritesNote.textContent = note.join(' · ');
-  renderFavouritesBusy();
   if (!favourites) {
     elements.favouritesList.innerHTML = hasLogin ? '<div class="empty-state">Tap ↻ to sync your favourites.</div>' : '';
     return;
   }
   const following = dancers.length
-    ? `<ul class="favourites">${dancers.map(renderFavourite).join('')}</ul>`
+    ? `<ul class="favourites">${dancers.map((dancer) => renderFavourite(dancer)).join('')}</ul>`
     : '<div class="empty-state">You do not follow anyone on SwingPoints yet.</div>';
   // Favourites synced before the own dancer was read have no `me` at all: nothing to say until the next sync.
   if (favourites.me === undefined) {
@@ -3118,15 +3166,51 @@ function renderFavourites() {
   elements.favouritesList.innerHTML = `<h2 class="list-section-title">You</h2>${you}<h2 class="list-section-title">Following</h2>${following}`;
 }
 
-function renderFavourite(dancer) {
+// Your own list: you, set or not, then the dancers you added.
+function renderLocalFavourites() {
+  const dancers = favourites?.dancers || [];
+  const me = favourites?.me || null;
+  elements.swingPointsSignOut.textContent = 'Remove all';
+  elements.favouritesNote.textContent = `${dancers.length} dancer${dancers.length === 1 ? '' : 's'} · on this device`;
+  const action = `<button class="favourite-action" type="button" data-set-me aria-label="${me ? 'Change' : 'Set'} your name or WSDC number">${me ? 'Change' : 'Set'}</button>`;
+  // Not set: a dashed outline in place of the card.
+  const you = me
+    ? `<ul class="favourites"><li class="favourite">${favouriteContent(me)}${action}</li></ul><p class="list-section-note">When you compete, add yourself from Add person → By name. Your card stays at the top of the watch list.</p>`
+    : `<div class="favourite favourite-unset"><span class="favourite-main"><span class="favourite-name">Not set</span><span class="favourite-meta">Your name or WSDC number</span></span>${action}</div><p class="list-section-note">Set yourself to add yourself at events with your favourites, and to keep your card at the top of the watch list.</p>`;
+  const following = dancers.length
+    ? `<ul class="favourites">${dancers.map((dancer) => renderFavourite(dancer, true)).join('')}</ul><p class="list-section-note">Swipe a dancer to the left to remove them.</p>`
+    : '<div class="empty-state">Tap + to add the dancers you like to watch.</div>';
+  elements.favouritesList.innerHTML = `<h2 class="list-section-title">You</h2>${you}<h2 class="list-section-title">Following</h2>${following}`;
+}
+
+function favouriteContent(dancer) {
   const roles = dancer.roles.length === 2 ? `${dancer.roles[0]} & ${dancer.roles[1].toLowerCase()}` : dancer.roles.join(', ');
   const meta = [dancer.wsdcId && `WSDC #${dancer.wsdcId}`, roles].filter(Boolean).map(escapeHtml).join(' · ');
   const points = dancer.points === null ? '' : ` <small>${escapeHtml(dancer.points)} pt${dancer.points === 1 ? '' : 's'}</small>`;
   const division = dancer.division ? `<span class="division-chip">${escapeHtml(dancer.division)}${points}</span>` : '';
-  return `<li class="favourite"><span class="favourite-main"><span class="favourite-name">${escapeHtml(dancer.name)}</span>${meta ? `<span class="favourite-meta">${meta}</span>` : ''}</span><span class="favourite-tags">${division}</span></li>`;
+  return `<span class="favourite-main"><span class="favourite-name">${escapeHtml(dancer.name)}</span>${meta ? `<span class="favourite-meta">${meta}</span>` : ''}</span><span class="favourite-tags">${division}</span>`;
+}
+
+// A favourite of your own list can be removed: swiped away on a touch screen, or with its
+// trash button with a mouse or keyboard.
+function renderFavourite(dancer, removable = false) {
+  const content = favouriteContent(dancer);
+  if (!removable) return `<li class="favourite">${content}</li>`;
+  const key = escapeHtml(favouriteKey(dancer));
+  return `<li class="favourite swipe-row" data-favourite="${key}"><button class="swipe-delete" type="button" data-swipe-delete tabindex="-1" aria-hidden="true">${TRASH_ICON}</button><div class="swipe-track">${content}<button class="remove-button" type="button" data-remove-favourite="${key}" aria-label="Remove ${escapeHtml(dancer.name)}" title="Remove">${TRASH_ICON}</button></div></li>`;
+}
+
+// A dancer of your own list is the same dancer as another with the same WSDC number, or, added
+// by name, with the same name.
+function favouriteKey(dancer) {
+  return dancer.wsdcId ? `wsdc:${dancer.wsdcId}` : `name:${nameKey(dancer.name)}`;
 }
 
 function renderFavouritesBusy() {
+  const looking = Boolean(favouritesLookup);
+  elements.favouriteSubmit.disabled = looking;
+  elements.favouriteSubmit.classList.toggle('is-loading', looking);
+  elements.favouriteSubmitLabel.textContent = looking ? 'Looking up…' : favouriteDialogFor === 'me' ? 'Save' : 'Add';
   const busy = Boolean(favouritesSync);
   elements.favouritesRefresh.disabled = busy;
   elements.favouritesRefresh.classList.toggle('is-loading', busy);
@@ -3156,6 +3240,7 @@ async function runFavouritesSync(newLogin) {
   const login = newLogin || await readLogin().catch(() => null);
   if (!login) {
     savedLoginEmail = null;
+    favouritesChoice = 'swingpoints';
     renderFavourites();
     status('Sign in to SwingPoints to sync your favourites.');
     return;
@@ -3169,6 +3254,7 @@ async function runFavouritesSync(newLogin) {
       // The password was changed on SwingPoints, or the account is gone: ask for it again.
       await forgetLogin().catch(() => {});
       savedLoginEmail = null;
+      favouritesChoice = 'swingpoints';
       elements.swingPointsEmail.value = login.email;
       renderFavourites();
       status(`SwingPoints did not accept the saved login: ${error.message} Please sign in again.`, 'error');
@@ -3188,21 +3274,29 @@ async function runFavouritesSync(newLogin) {
     }
     elements.swingPointsPassword.value = '';
   }
-  favourites = { me, dancers, syncedAt: new Date().toISOString() };
+  favourites = { mode: 'swingpoints', me, dancers, syncedAt: new Date().toISOString() };
+  favouritesChoice = null;
   saveFavourites();
   renderFavourites();
   const count = followedDancers().length;
   status(`Synced ${count} favourite${count === 1 ? '' : 's'} from SwingPoints.${storageNote}`);
 }
 
-async function signOutOfSwingPoints() {
+// Logs out of SwingPoints, or removes your own list: either way the page asks again where
+// favourites should come from.
+async function forgetFavourites() {
+  const local = favouritesMode() === 'local';
   await forgetLogin().catch(() => {});
   savedLoginEmail = null;
   favourites = null;
+  favouritesChoice = null;
   saveFavourites();
   elements.swingPointsForm.reset();
+  elements.favouriteDialog.close();
   renderFavourites();
-  setStatus('Logged out. Your SwingPoints login and favourites were removed from this device.', 'info', elements.favouritesStatus);
+  setStatus(local
+    ? 'Your favourites were removed from this device.'
+    : 'Logged out. Your SwingPoints login and favourites were removed from this device.', 'info', elements.favouritesStatus);
 }
 
 elements.swingPointsForm.addEventListener('submit', (event) => {
@@ -3217,12 +3311,241 @@ elements.swingPointsSignOut.addEventListener('click', () => {
   pendingEventRemoval = null;
   pendingSignOut = true;
   const hasLogin = Boolean(savedLoginEmail);
-  elements.confirmTitle.textContent = hasLogin ? 'Log out of SwingPoints?' : 'Remove favourites?';
-  elements.confirmCopy.textContent = hasLogin
+  if (favouritesMode() === 'local') {
+    const count = favourites?.dancers.length || 0;
+    const what = [count && `the ${count === 1 ? 'dancer' : `${count} dancers`} on your list`, favourites?.me && 'who you are'].filter(Boolean).join(' and ');
+    openConfirm('Remove all favourites?', `This removes ${what || 'your list'} from this device. Your watch list stays as it is.`, 'Remove all');
+    return;
+  }
+  openConfirm(hasLogin ? 'Log out of SwingPoints?' : 'Remove favourites?', hasLogin
     ? 'This deletes your saved SwingPoints login, its encryption key and your favourites from this device. Your watch list stays as it is.'
-    : 'This removes the synced favourites from this device. Your watch list stays as it is.';
-  elements.confirmAction.textContent = hasLogin ? 'Log out' : 'Remove favourites';
-  elements.confirmDialog.showModal();
+    : 'This removes the synced favourites from this device. Your watch list stays as it is.', hasLogin ? 'Log out' : 'Remove favourites');
+});
+
+elements.favouritesModeButtons.forEach((button) => button.addEventListener('click', () => {
+  favouritesChoice = button.dataset.favouritesMode;
+  setStatus('', 'info', elements.favouritesStatus);
+  renderFavourites();
+  (favouritesChoice === 'local' ? elements.addFavourite : elements.swingPointsEmail).focus();
+}));
+elements.favouritesBack.addEventListener('click', () => {
+  favouritesChoice = null;
+  favouritesLookup = null;
+  elements.swingPointsForm.reset();
+  elements.favouriteDialog.close();
+  setStatus('', 'info', elements.favouritesStatus);
+  renderFavourites();
+});
+
+// ---- Your own list: dancers added by name or WSDC number ----
+// A WSDC number is looked up in the WSDC registry, whose lookup any website may call. Should it
+// fail, the scoring.dance API (when that is the data source) looks numbers up as well.
+const WSDC_URL = window.COMPTRACKER_WSDC_URL || 'https://worldsdc.com/wp-json/wsdcregistry/v1/find.json';
+const WSDC_TIMEOUT_MS = 15000;
+
+function lookupError(message, kind) {
+  return Object.assign(new Error(message), { kind });
+}
+
+// The registry answers a number it has no dancer for with a 503 and "upstream_unavailable", the
+// same as when it can't reach its own database, so that failure is 'unknown': either.
+async function fetchWsdcRegistry(id) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WSDC_TIMEOUT_MS);
+  let response;
+  let body;
+  try {
+    response = await fetch(`${WSDC_URL}?${new URLSearchParams({ num: id })}`, { signal: controller.signal });
+    body = await response.json().catch(() => null);
+  } catch (error) {
+    throw lookupError('Could not reach the WSDC registry.', 'network');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (response.status === 503 || response.status === 404) throw lookupError(`No dancer found for WSDC #${id}.`, 'unknown');
+  const name = cleanName(`${body?.dancer_first || ''} ${body?.dancer_last || ''}`);
+  if (!response.ok || !name) throw lookupError('The WSDC registry sent an answer that could not be read.', 'network');
+  const level = (value) => (value && value !== 'N/A' ? String(value) : '');
+  const division = level(body.dominate_role_highest_level);
+  const points = Number(body.dominate_role_highest_level_points);
+  const roles = [body.short_dominate_role, level(body.non_dominate_role_highest_level) && body.short_non_dominate_role]
+    .filter(Boolean).map((role) => FAVOURITE_ROLES[String(role).toLowerCase()] || String(role));
+  return { name, wsdcId: String(body.dancer_wsdcid || id), roles, division, points: division && Number.isFinite(points) ? points : null };
+}
+
+function scoringDanceWsdcDancer(result, id) {
+  const name = cleanName(`${result?.firstname || ''} ${result?.lastname || ''}`);
+  if (!name) throw lookupError('scoring.dance sent an answer that could not be read.', 'network');
+  const has = (division) => Boolean(division && String(division.id) !== '0' && division.name && division.name !== 'N/A');
+  // The primary role first, then any other role the dancer has a division in.
+  const roles = [...new Set([
+    { L: 'Leader', F: 'Follower' }[result.role_primary],
+    has(result.max_div_l) && 'Leader',
+    has(result.max_div_f) && 'Follower',
+  ].filter(Boolean))];
+  const points = Number(result.max_div?.points);
+  const division = has(result.max_div) ? result.max_div.name : '';
+  return { name, wsdcId: String(result.id || id), roles, division, points: division && Number.isFinite(points) ? points : null };
+}
+
+async function lookUpWsdcDancer(id) {
+  let registryError;
+  try {
+    return await fetchWsdcRegistry(id);
+  } catch (error) {
+    registryError = error;
+  }
+  const source = dataSource();
+  if (source.capabilities.wsdc) {
+    try {
+      return scoringDanceWsdcDancer(await source.wsdcDancer(id), id);
+    } catch (error) {
+      if (error.kind === 'notFound') throw lookupError(`No dancer has WSDC number ${id}. Check the number, or add them by name.`, 'unknown');
+    }
+  }
+  if (registryError.kind === 'unknown') {
+    throw lookupError(`The WSDC registry found no dancer with number ${id}. Check the number, or add them by name. (The registry says the same when it's having trouble, so it may also be worth trying again later.)`, 'unknown');
+  }
+  throw lookupError(`${registryError.message} Check your connection and try again, or add them by name.`, 'network');
+}
+
+// What the dialog is for: adding a dancer ('dancer') or setting who you are ('me').
+let favouriteDialogFor = 'dancer';
+
+function openFavouriteDialog(target) {
+  favouriteDialogFor = target;
+  const me = target === 'me' ? favourites?.me || null : null;
+  elements.favouriteDialogTitle.textContent = target === 'me' ? 'You' : 'Add a dancer';
+  elements.favouriteDialogCopy.textContent = target === 'me'
+    ? 'Enter your WSDC number to look yourself up in the WSDC registry, or your name as it appears on start lists.'
+    : 'Enter a WSDC number to look the dancer up in the WSDC registry, or their name as it appears on start lists.';
+  elements.favouriteQuery.value = me ? me.wsdcId || me.name : '';
+  elements.favouriteClear.hidden = !me;
+  setFavouriteNote('');
+  renderFavouritesBusy();
+  elements.favouriteDialog.showModal();
+  elements.favouriteQuery.focus();
+  elements.favouriteQuery.select();
+}
+
+function setFavouriteNote(message) {
+  elements.favouriteFormNote.textContent = message;
+  elements.favouriteFormNote.hidden = !message;
+}
+
+// A number, with or without "#", is looked up as a WSDC number; anything else is taken as a name.
+function addLocalFavourite(text) {
+  const query = cleanName(text);
+  if (favouritesLookup) return favouritesLookup;
+  if (!query) {
+    setFavouriteNote(favouriteDialogFor === 'me' ? 'Enter your name or WSDC number.' : 'Enter a name or WSDC number.');
+    return Promise.resolve();
+  }
+  const target = favouriteDialogFor;
+  const id = query.replace(/^#\s*/, '');
+  setFavouriteNote('');
+  if (!/^\d+$/.test(id)) {
+    saveLocalFavourite({ name: query, wsdcId: '', roles: [], division: '', points: null }, target);
+    return Promise.resolve();
+  }
+  const known = target === 'dancer' && favourites?.dancers.find((dancer) => dancer.wsdcId === id);
+  if (known) {
+    setFavouriteNote(`${known.name} (WSDC #${id}) is already on your list.`);
+    return Promise.resolve();
+  }
+  const lookup = lookUpWsdcDancer(id).then(
+    (dancer) => {
+      // The dialog was closed meanwhile.
+      if (favouritesLookup !== lookup) return;
+      favouritesLookup = null;
+      saveLocalFavourite(dancer, target);
+    },
+    (error) => {
+      if (favouritesLookup !== lookup) return;
+      setFavouriteNote(error.message);
+    },
+  ).finally(() => {
+    if (favouritesLookup === lookup) favouritesLookup = null;
+    renderFavouritesBusy();
+  });
+  favouritesLookup = lookup;
+  renderFavouritesBusy();
+  return lookup;
+}
+
+// Saves a dancer to your own list, or as you, and closes the dialog. A dancer already there
+// leaves the dialog open saying so.
+function saveLocalFavourite(dancer, target) {
+  const local = favourites?.mode === 'local' ? favourites : { mode: 'local', me: null, dancers: [] };
+  const key = favouriteKey(dancer);
+  const sameAs = (other) => other && (favouriteKey(other) === key || (!dancer.wsdcId && nameKey(other.name) === nameKey(dancer.name)));
+  let message;
+  if (target === 'me') {
+    favourites = { ...local, me: dancer };
+    message = `Saved you as ${dancer.name}${dancer.wsdcId ? ` (WSDC #${dancer.wsdcId})` : ''}.`;
+  } else {
+    // The same WSDC number, or for a dancer added by name, anyone of that name. A dancer added
+    // by name and then by number becomes the one with the number.
+    if (sameAs(local.me)) {
+      setFavouriteNote(`${local.me.name} is already set as you.`);
+      return;
+    }
+    const same = local.dancers.find(sameAs);
+    if (same) {
+      setFavouriteNote(`${same.name} is already on your list.`);
+      return;
+    }
+    const byName = local.dancers.find((other) => !other.wsdcId && nameKey(other.name) === nameKey(dancer.name));
+    favourites = {
+      ...local,
+      dancers: [...local.dancers.filter((other) => other !== byName), dancer].sort((a, b) => nameCollator.compare(a.name, b.name)),
+    };
+    message = dancer.wsdcId ? `Added ${dancer.name} (WSDC #${dancer.wsdcId}).` : `Added ${dancer.name}.`;
+  }
+  favouritesChoice = null;
+  saveFavourites();
+  elements.favouriteDialog.close();
+  renderFavourites();
+  setStatus(message, 'info', elements.favouritesStatus);
+}
+
+// Your list without this dancer, or without you; once neither is left, there is no list and
+// the page asks again where favourites come from.
+function updateLocalFavourites(change, message) {
+  const next = { ...favourites, ...change };
+  favourites = next.dancers.length || next.me ? next : null;
+  saveFavourites();
+  renderFavourites();
+  setStatus(favourites ? message : `${message} Your list is empty, so you can choose again where your favourites come from.`, 'info', elements.favouritesStatus);
+}
+
+function removeLocalFavourite(key) {
+  if (favourites?.mode !== 'local') return;
+  const dancer = favourites.dancers.find((other) => favouriteKey(other) === key);
+  if (dancer) updateLocalFavourites({ dancers: favourites.dancers.filter((other) => other !== dancer) }, `${dancer.name} removed from your favourites.`);
+}
+
+elements.addFavourite.addEventListener('click', () => openFavouriteDialog('dancer'));
+elements.closeFavouriteDialog.addEventListener('click', () => elements.favouriteDialog.close());
+elements.favouriteForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  addLocalFavourite(elements.favouriteQuery.value);
+});
+elements.favouriteQuery.addEventListener('input', () => setFavouriteNote(''));
+elements.favouriteClear.addEventListener('click', () => {
+  if (favourites?.mode !== 'local' || !favourites.me) return;
+  elements.favouriteDialog.close();
+  updateLocalFavourites({ me: null }, 'You are no longer set on your list.');
+});
+// Closing the dialog drops a lookup still running.
+elements.favouriteDialog.addEventListener('close', () => {
+  favouritesLookup = null;
+  renderFavouritesBusy();
+});
+elements.favouritesList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-remove-favourite]');
+  if (button) removeLocalFavourite(button.dataset.removeFavourite);
+  if (event.target.closest('[data-set-me]')) openFavouriteDialog('me');
 });
 
 // ---- Bulk add: favourites competing at the current event, added to the watch list at once ----
@@ -3311,7 +3634,7 @@ function renderBulkDialog() {
     const ambiguous = people.length > 1;
     let hint = '';
     if (ambiguous) hint = me ? 'Several competitors match your name' : `Several competitors match ${dancer.name}`;
-    else if (nameKey(person.name) !== nameKey(dancer.name)) hint = `On SwingPoints: ${dancer.name}`;
+    else if (nameKey(person.name) !== nameKey(dancer.name)) hint = `${favourites.mode === 'local' ? 'In your favourites' : 'On SwingPoints'}: ${dancer.name}`;
     const name = me ? `<span class="bulk-me">${escapeHtml(person.name)}<span class="you-label">You</span></span>` : escapeHtml(person.name);
     return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${name}${eventTag(person.eventId, 'suggestion-event')}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
   }));
@@ -3964,13 +4287,20 @@ function setupTabLens() {
   }, true);
 }
 
-// Swipe a watch list card left to reveal Delete; tap it, or keep swiping past half the card, to remove the person.
-function setupSwipeToDelete() {
+// Swipe a row left to reveal Delete; tap it, or keep swiping past half the row, to remove it.
+// Rows are `rowSelector` in `container`, each a .swipe-row holding a .swipe-delete button and the
+// .swipe-track that slides; `onRemove` gets the row once it has slid and folded away.
+// Watch list cards and the dancers of your own favourites list both work this way.
+function setupSwipeToDelete(container, { rowSelector, onRemove, collapseMargin = '0px' }) {
   // The Delete hint is a circle that pops in, then stretches into a capsule as the swipe goes on.
-  const CIRCLE = 52;
-  const GAP = 10;
-  const ACTION_WIDTH = CIRCLE + GAP;
+  // Its size and the gap beside it come from the row's --swipe-size and --swipe-gap.
   const SLOP = 10;
+  const sizes = (target) => {
+    const style = getComputedStyle(target);
+    const circle = parseFloat(style.getPropertyValue('--swipe-size')) || 52;
+    const gap = parseFloat(style.getPropertyValue('--swipe-gap')) || 10;
+    return { circle, gap, action: circle + gap };
+  };
   let card = null;
   let startX = 0;
   let startY = 0;
@@ -3988,8 +4318,9 @@ function setupSwipeToDelete() {
     target.classList.toggle('is-dragging', !animate);
     targetTrack.style.transform = value ? `translateX(${value}px)` : '';
     const reveal = Math.max(0, -value);
+    const { circle, gap } = sizes(target);
     target.style.setProperty('--swipe-reveal', `${reveal}px`);
-    target.style.setProperty('--swipe-scale', String(Math.min(1, Math.max(0, (reveal - GAP) / CIRCLE))));
+    target.style.setProperty('--swipe-scale', String(Math.min(1, Math.max(0, (reveal - gap) / circle))));
     target.classList.toggle('is-swiped', value < 0);
   };
   const close = (target) => {
@@ -3999,15 +4330,14 @@ function setupSwipeToDelete() {
   };
   const open = (target) => {
     if (openCard && openCard !== target) close(openCard);
-    setOffset(target, -ACTION_WIDTH, true);
+    setOffset(target, -sizes(target).action, true);
     openCard = target;
   };
-  // Slides the card off, folds its space away, then removes the person.
+  // Slides the row off, folds its space away, then removes it.
   const remove = (target) => {
-    const query = target.dataset.person;
     if (openCard === target) openCard = null;
     if (reduceMotion()) {
-      removePerson(query);
+      onRemove(target);
       return;
     }
     target.classList.add('is-removing');
@@ -4017,11 +4347,11 @@ function setupSwipeToDelete() {
     const finish = () => {
       if (done) return;
       done = true;
-      removePerson(query);
+      onRemove(target);
     };
     requestAnimationFrame(() => requestAnimationFrame(() => {
       target.style.height = '0px';
-      target.style.marginBottom = '-20px';
+      target.style.marginBottom = collapseMargin;
       target.style.opacity = '0';
       setTimeout(finish, 420);
     }));
@@ -4047,21 +4377,21 @@ function setupSwipeToDelete() {
     event.stopPropagation();
   }, true);
 
-  elements.results.addEventListener('touchstart', (event) => {
+  container.addEventListener('touchstart', (event) => {
     card = null;
     if (event.touches.length !== 1 || document.querySelector('dialog[open]')) return;
-    const target = event.target.closest('.participant[data-person]');
+    const target = event.target.closest(rowSelector);
     if (!target || target.classList.contains('is-removing') || event.target.closest('[data-swipe-delete]')) return;
     card = target;
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
-    startOffset = card === openCard ? -ACTION_WIDTH : 0;
+    startOffset = card === openCard ? -sizes(card).action : 0;
     offset = startOffset;
     swiping = false;
   }, { passive: true });
 
   // Not passive: once the drag is sideways it has to stop the page from scrolling.
-  elements.results.addEventListener('touchmove', (event) => {
+  container.addEventListener('touchmove', (event) => {
     if (!card) return;
     const touch = event.touches[0];
     const dx = touch.clientX - startX;
@@ -4100,19 +4430,19 @@ function setupSwipeToDelete() {
     // The drag ends as a swipe, not a tap, so the click that may follow must not toggle the card.
     swallowClick = true;
     if (-offset > target.offsetWidth * 0.5) remove(target);
-    else if (-offset > ACTION_WIDTH * 0.5) open(target);
+    else if (-offset > sizes(target).action * 0.5) open(target);
     else close(target);
     // A click only follows a touch that did not move; clear the flag so it cannot eat the next real tap.
     swallowTimer = setTimeout(() => { swallowClick = false; }, 400);
   };
-  elements.results.addEventListener('touchend', end);
-  elements.results.addEventListener('touchcancel', end);
+  container.addEventListener('touchend', end);
+  container.addEventListener('touchcancel', end);
 
-  elements.results.addEventListener('click', (event) => {
+  container.addEventListener('click', (event) => {
     const button = event.target.closest('[data-swipe-delete]');
     if (!button) return;
     event.stopPropagation();
-    remove(button.closest('[data-person]'));
+    remove(button.closest(rowSelector));
   });
 }
 
@@ -4237,7 +4567,7 @@ function setupServiceWorker() {
   // The very first install also fires it, but there is nothing to reload then.
   let hasController = Boolean(navigator.serviceWorker.controller);
   let reloadPending = false;
-  const isBusy = () => Boolean(refreshInFlight || favouritesSync || document.querySelector('dialog[open]'));
+  const isBusy = () => Boolean(refreshInFlight || favouritesSync || favouritesLookup || document.querySelector('dialog[open]'));
   const reloadWhenIdle = () => {
     if (!reloadPending) return;
     // Don't yank the page away mid-refresh or while a dialog is being filled in;
@@ -4299,7 +4629,9 @@ setupServiceWorker();
 whenStylesLoaded().then(() => {
   route();
   setupPullToRefresh();
-  setupSwipeToDelete();
+  // The cards sit 20px apart (.results), a gap that folds away with the card.
+  setupSwipeToDelete(elements.results, { rowSelector: '.participant[data-person]', onRemove: (row) => removePerson(row.dataset.person), collapseMargin: '-20px' });
+  setupSwipeToDelete(elements.favouritesList, { rowSelector: '[data-favourite]', onRemove: (row) => removeLocalFavourite(row.dataset.favourite) });
   setupTabLens();
   setupReorderDrag();
   preventZoom();

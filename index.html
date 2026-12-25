@@ -124,15 +124,34 @@
 
       <section id="favourites-view" class="view" aria-labelledby="favourites-title" hidden>
         <header class="topbar navbar">
+          <button id="favourites-back-button" class="nav-back" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span class="visually-hidden">Choose another way</span></button>
           <div class="nav-title">
             <h1 id="favourites-title">Favourites</h1>
-            <p class="nav-sub">From SwingPoints</p>
+            <p id="favourites-sub" class="nav-sub" hidden></p>
           </div>
           <div class="nav-actions">
+            <button id="add-favourite-button" class="icon-button nav-icon nav-icon-accent" type="button" aria-label="Add a dancer" title="Add a dancer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             <button id="favourites-refresh-button" class="icon-button nav-icon" type="button" aria-label="Sync favourites from SwingPoints" title="Sync favourites" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
           </div>
         </header>
         <div id="favourites-status" class="status-banner" role="status" hidden></div>
+        <!-- Where the favourites come from. Shown until a list exists: at first, after logging out
+             of SwingPoints and after your own list is emptied. -->
+        <div id="favourites-choice" class="favourites-choice" hidden>
+          <p class="dialog-copy">Keep a list of the dancers you like to watch. At each event, CompTracker finds the ones competing so you can add them in one go.</p>
+          <h2 id="favourites-choice-title" class="list-section-title">Your favourites come from</h2>
+          <div class="settings-group" role="group" aria-labelledby="favourites-choice-title">
+            <button class="settings-row settings-option" type="button" data-favourites-mode="swingpoints">
+              <span class="settings-row-main"><span class="settings-row-title">SwingPoints</span><span class="settings-row-detail">The dancers you follow in the SwingPoints app, synced from your account. You add and remove them there.</span></span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <button class="settings-row settings-option" type="button" data-favourites-mode="local">
+              <span class="settings-row-main"><span class="settings-row-title">My own list</span><span class="settings-row-detail">Add dancers here by name or WSDC number. No account needed; the list stays on this device.</span></span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+          </div>
+          <p class="list-section-note">You use one or the other. To switch later, log out of SwingPoints or empty your list.</p>
+        </div>
         <form id="swingpoints-form" class="stack-form connect-form" hidden>
           <p class="dialog-copy">Sign in with your SwingPoints account to bring in the dancers you follow there.</p>
           <label for="swingpoints-email">SwingPoints email</label>
@@ -242,6 +261,17 @@
           <p id="name-suggestions-note" class="visually-hidden">Tap a name to add them to your watch list.</p>
           <div id="name-suggestions" class="suggestions" aria-live="polite"></div>
         </div>
+      </form>
+    </dialog>
+    <!-- Adds a dancer to your own list, or sets which dancer is you (see openFavouriteDialog in app.js). -->
+    <dialog id="favourite-dialog" class="dialog">
+      <form id="favourite-form" class="stack-form" novalidate>
+        <div class="dialog-heading"><div><p class="eyebrow">MY OWN LIST</p><h2 id="favourite-dialog-title">Add a dancer</h2></div><button id="close-favourite-dialog" class="close-button" type="button" aria-label="Close">×</button></div>
+        <p id="favourite-dialog-copy" class="dialog-copy"></p>
+        <label for="favourite-query">Name or WSDC number</label>
+        <input id="favourite-query" name="query" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="words" spellcheck="false" aria-describedby="favourite-form-note" />
+        <p id="favourite-form-note" class="field-note add-form-note" role="status" hidden></p>
+        <div class="dialog-actions"><button id="favourite-submit" class="button button-primary" type="submit"><span id="favourite-submit-label">Add</span></button><button id="favourite-clear" class="button button-danger" type="button" hidden>Remove yourself</button></div>
       </form>
     </dialog>
     <dialog id="choose-event-dialog" class="dialog">

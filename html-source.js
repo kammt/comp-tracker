@@ -64,9 +64,10 @@ class HtmlSource extends DataSource {
 
   // The pages have no search and never show a start time the event hides (nor, without a proxy,
   // any; see schedule()). Partner bibs in finals come from the structured data (JSON-LD) the
-  // results pages carry for search engines.
+  // results pages carry for search engines. The site's WSDC registry pages answer anything but
+  // a browser with a challenge page, so WSDC numbers can't be looked up here.
   get capabilities() {
-    return { search: false, partnerBibs: true, startTimes: false };
+    return { search: false, partnerBibs: true, startTimes: false, wsdc: false };
   }
 
   // ---- events.list ----

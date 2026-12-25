@@ -8,8 +8,10 @@
 // (https://rapidapi.com/goo1/api/scoring-dance), i.e. the API response's `result`. The app's
 // own logic is written against those shapes, so it doesn't care which source it talks to.
 // A source fills in what it can and says what it can't in `capabilities`: HtmlSource can't
-// search by name (the site's search takes bibs only), and has no round start times, as the
-// schedule's data is the one address on scoring.dance that other sites can't read.
+// search by name (the site's search takes bibs only), has no round start times, as the
+// schedule's data is the one address on scoring.dance that other sites can't read, and can't
+// look up a WSDC number: the site's WSDC registry pages (wsdc/registry/<number>.html) sit behind
+// a Cloudflare browser check that neither a page's fetch nor a proxy passes.
 //
 // Failures are Errors with a `kind` the app can act on (and a message it can show):
 //   'notFound'      no such event, round or bib (API error 95 / HTTP 404)
@@ -27,6 +29,7 @@ class DataSource {
       search: true, // participant.search: find people by name, even before start lists are out
       partnerBibs: true, // round.result rows give the partner's bib, not just their name
       startTimes: true, // rounds.list gives every round's start, even ones the site hides
+      wsdc: true, // wsdc.dancer: a dancer's name by WSDC number
     };
   }
 
@@ -62,6 +65,11 @@ class DataSource {
   // round's heat list page on the website names them, from the moment its heats are out, so
   // every source reads them there.
   async alternates(eventId, roundId) { throw this.unimplemented('alternates'); }
+
+  // wsdc.dancer: the WSDC registry's record of a dancer. { id, firstname, lastname, role_primary:
+  //   'L'|'F', max_div: div, max_div_l: div, max_div_f: div } where div = { id, name, points },
+  //   id 0 and name "N/A" when they have no points.
+  async wsdcDancer(id) { throw this.unimplemented('wsdcDancer'); }
 
   unimplemented(method) {
     return dataSourceError('unsupported', `This data source can't do ${method}.`);
@@ -142,6 +150,14 @@ class ApiSource extends DataSource {
 
   search(eventId, q, limit) {
     return this.get('participant.search', { event: eventId, q, limit });
+  }
+
+  // Error 10 is the API's "dancer not found".
+  wsdcDancer(id) {
+    return this.get('wsdc.dancer', { id }, API_EVENTS_MEMO_MS).catch((error) => {
+      if (error.code === 10) error.kind = 'notFound';
+      throw error;
+    });
   }
 
   // The API doesn't name a round's alternates (see DataSource), so they come from the website,

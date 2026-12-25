@@ -2,15 +2,16 @@
 // tests run the real app against crafted API responses on one origin. The tests point the
 // app at it with the data source settings they save (an API address) or
 // window.COMPTRACKER_API_URL (standing in for RapidAPI's), COMPTRACKER_SITE_URL (for
-// scoring.dance's own address) and COMPTRACKER_SWINGPOINTS_URL.
+// scoring.dance's own address), COMPTRACKER_SWINGPOINTS_URL and COMPTRACKER_WSDC_URL (the WSDC
+// registry's lookup).
 //
 //   node tests/mock-server.mjs            → http://localhost:4173 (PORT to change it)
 //
 // It serves scoring.dance twice over, from the same data: the API (api/) and the web pages
 // (site/, for the app's "Website" source, made from the API's answers; see the section on them).
 //
-// Every test gets its own copy of the mock data under /mock/<test id>/ (api/, site/, graphql
-// and state), so tests run in parallel. A test changes what its APIs return with
+// Every test gets its own copy of the mock data under /mock/<test id>/ (api/, site/, graphql,
+// wsdc/ and state), so tests run in parallel. A test changes what its APIs return with
 // POST /mock/<test id>/state, which is merged into that test's state.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -80,6 +81,8 @@ const INITIAL_STATE = {
   pairsContest: false,
   // The SwingPoints account has a dancer profile set: Grace Hopper, who also follows herself.
   swingPointsProfile: false,
+  // The WSDC registry's lookup fails for every number, as its own upstream does at times.
+  wsdcDown: false,
   // The API sits behind RapidAPI's gateway, which only lets requests with this key (and the
   // API's host) through and reports the plan's rate limit on every answer. '' = no gateway.
   rapidApiKey: '',
@@ -448,6 +451,11 @@ function scoringDance(method, params, state) {
       return ok({ results: params.get('event') === String(WINTER_ID) ? winterSearch(params.get('q') || '') : search(params.get('q') || '', state) });
     case 'round.marshlist': return marshList(params.get('round'), state);
     case 'round.result': return roundResult(params.get('round'), state);
+    case 'wsdc.dancer': {
+      const dancer = WSDC_DANCERS[params.get('id')];
+      if (!dancer) return apiError(10, 'dancer not found');
+      return ok(scoringDanceWsdc(params.get('id'), dancer));
+    }
     default: return apiError(1, `Unknown method ${method}`);
   }
 }
@@ -889,6 +897,52 @@ function swingPoints({ query, variables }, authorization, state) {
   return { errors: [{ message: 'Unknown query' }], data: null };
 }
 
+// ---- WSDC dancers: the WSDC registry (wsdc/find.json) and scoring.dance's wsdc.dancer ----
+
+// By WSDC number. Alan Turing is also followed on SwingPoints; Grace Hopper competes at the
+// event under the same name; Ada's registry name has a middle name the event's list leaves out.
+const WSDC_DANCERS = {
+  1001: { first: 'Alan', last: 'Turing', role: 'Leader', division: 'Novice', points: 12, secondary: false },
+  2002: { first: 'Grace', last: 'Hopper', role: 'Follower', division: 'Novice', points: 3, secondary: true },
+  3003: { first: 'Ada King', last: 'Lovelace', role: 'Leader', division: null, points: null, secondary: false },
+};
+
+// The registry's answer, cut down to what it says about the dancer. It answers a number it
+// doesn't know with a 503 and "upstream_unavailable", the same as when its upstream is down.
+function wsdcRegistry(params, state) {
+  const id = params.get('num');
+  const dancer = WSDC_DANCERS[id];
+  if (!dancer || state.wsdcDown) return [503, { error: 'upstream_unavailable' }];
+  const other = dancer.role === 'Leader' ? 'Follower' : 'Leader';
+  return [200, {
+    dancer_first: dancer.first,
+    dancer_last: dancer.last,
+    dancer_wsdcid: Number(id),
+    short_dominate_role: dancer.role,
+    short_non_dominate_role: other,
+    dominate_role_highest_level: dancer.division || 'N/A',
+    dominate_role_highest_level_points: dancer.division ? dancer.points : 'N/A',
+    non_dominate_role_highest_level: dancer.secondary ? 'Newcomer' : 'N/A',
+    non_dominate_role_highest_level_points: dancer.secondary ? 0 : 'N/A',
+  }];
+}
+
+function scoringDanceWsdc(id, dancer) {
+  const none = { id: 0, name: 'N/A', abbr: 'N/A', points: 0 };
+  const main = dancer.division ? { id: '2', name: dancer.division, abbr: dancer.division.slice(0, 3).toUpperCase(), points: String(dancer.points) } : none;
+  const secondary = dancer.secondary ? { id: 1, name: 'Newcomer', abbr: 'NEW', points: 0 } : none;
+  const lead = dancer.role === 'Leader';
+  return {
+    id: String(id),
+    firstname: dancer.first,
+    lastname: dancer.last,
+    max_div: main,
+    max_div_l: lead ? main : secondary,
+    max_div_f: lead ? secondary : main,
+    role_primary: lead ? 'L' : 'F',
+  };
+}
+
 // ---- The server ----
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -924,6 +978,10 @@ const server = createServer(async (request, response) => {
       }
       if (rest === 'graphql' && request.method === 'POST') {
         return send(response, 200, swingPoints(await readBody(request), request.headers.authorization, stateOf(id)));
+      }
+      if (rest === 'wsdc/find.json') {
+        const [status, body] = wsdcRegistry(url.searchParams, stateOf(id));
+        return send(response, status, body);
       }
       if (rest === 'state' && request.method === 'POST') {
         return send(response, 200, Object.assign(stateOf(id), await readBody(request)));

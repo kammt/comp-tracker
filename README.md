@@ -10,12 +10,16 @@ Instead of searching for each person on the event wall one by one, you build a w
 - **Progress at a glance:** see each person's competitions, role, partner, rounds made, heat numbers and results.
 - **Heat lists and results:** browse every round of the event, with heat lists and every judge's scores once results are published.
 - **Sort your way:** by when people were added, by name, by latest changes, or in your own order.
-- **SwingPoints favourites:** see the dancers you follow on [SwingPoints](https://apps.apple.com/app/swingpoints/id1214670404) and add the ones competing at the event in one go. If your account has your own WSDC number set as its profile, you can add yourself the same way, and your card always stays at the top of the watch list. SwingPoints has no public API, so this may stop working if its app changes.
+- **Favourites:** keep a list of the dancers you like to watch and add the ones competing at the event in one go. The Favourites tab asks where the list comes from, one or the other:
+  - **SwingPoints:** the dancers you follow on [SwingPoints](https://apps.apple.com/app/swingpoints/id1214670404). If your account has your own WSDC number set as its profile, you can add yourself the same way, and your card always stays at the top of the watch list. SwingPoints has no public API, so this may stop working if its app changes.
+  - **My own list:** tap + to add dancers by name, or by WSDC number, which looks their name up in the [WSDC registry](https://worldsdc.com/registry/) (or, if that fails and you use the API, on scoring.dance; its website's registry pages can't be read by other sites). Set yourself the same way under **You**, to add yourself at events and keep your card at the top of the watch list. Swipe a dancer left to remove them.
+
+  To switch, log out of SwingPoints or empty your list.
 - **Change highlighting:** people whose results changed are marked after a refresh.
 - **Refresh on demand:** results only update when you ask, so the app never polls scoring.dance in the background.
 - **Website or API:** by default CompTracker reads scoring.dance's public website, which is free and needs no key, but its name search only finds people once their start lists are out, it shows no round start times, and it uses about 5–10 times the data of the API (web pages are much bigger than the API's answers; around 2 MB on a day of following a few people, against 0.25 MB). With your own key for the [scoring.dance API](https://rapidapi.com/goo1/api/scoring-dance) on RapidAPI (there's a free plan), you get both.
 - **Works like an app:** add it to your home screen. The last fetched results stay visible offline.
-- **Private by design:** everything is stored in your browser, with no account and no server. Your SwingPoints login is encrypted on your device and sent only to SwingPoints, and your API key is sent only to the API.
+- **Private by design:** everything is stored in your browser, with no account and no server. Your SwingPoints login is encrypted on your device and sent only to SwingPoints, a WSDC number you add is sent only to the WSDC registry (and, if that fails, to the scoring.dance API you use), and your API key is sent only to the API.
 
 ## How to use
 1. Pick your event under *Happening now*. CompTracker lists the scoring.dance events that are running right now.

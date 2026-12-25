@@ -66,6 +66,7 @@ const test = base.extend({
     // Settings reads the mock's pages too, never scoring.dance's.
     await page.addInitScript(({ base, site }) => {
       window.COMPTRACKER_SWINGPOINTS_URL = `${base}/graphql`;
+      window.COMPTRACKER_WSDC_URL = `${base}/wsdc/find.json`;
       window.COMPTRACKER_SITE_URL = site;
     }, { base: mockUrl, site: `${baseURL}${mockUrl}/site/` });
     await useDataSource(page, SOURCES[source](mockUrl));
@@ -272,6 +273,7 @@ test('loads every competitor\'s name and adds one by name', async ({ page }) => 
 
 test('syncs SwingPoints favourites and adds those competing', async ({ page }) => {
   await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^SwingPoints/ }).click();
   await page.locator('#swingpoints-email').fill('dancer@example.com');
   await page.locator('#swingpoints-password').fill('wrong');
   await page.getByRole('button', { name: 'Sign in and sync' }).click();
@@ -304,6 +306,7 @@ test('adds yourself from your SwingPoints profile and keeps your card at the top
   // The account's profile is Grace Hopper, who also follows herself.
   await setMock({ swingPointsProfile: true });
   await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^SwingPoints/ }).click();
   await page.locator('#swingpoints-email').fill('dancer@example.com');
   await page.locator('#swingpoints-password').fill('correct horse');
   await page.getByRole('button', { name: 'Sign in and sync' }).click();
@@ -359,6 +362,263 @@ test('adds yourself from your SwingPoints profile and keeps your card at the top
   await page.locator('#reorder-list .reorder-item', { hasText: 'Ada Lovelace' }).getByRole('button', { name: /to the top/ }).click();
   await page.locator('#reorder-dialog').getByRole('button', { name: 'Done' }).click();
   await expect(names).toHaveText(['Grace Hopper', 'Ada Lovelace', 'Émilie du Châtelet', 'Alan Turing']);
+});
+
+test('asks where favourites come from, and asks again after logging out of SwingPoints', async ({ page }) => {
+  await page.goto('/#favourites');
+  const choice = page.locator('#favourites-choice');
+  const add = page.getByRole('button', { name: 'Add a dancer' });
+  await expect(choice).toBeVisible();
+  await expect(choice.locator('.settings-row-title')).toHaveText(['SwingPoints', 'My own list']);
+  await expect(page.locator('#swingpoints-form')).toBeHidden();
+  await expect(add).toBeHidden();
+
+  // Until there is a list, Back returns to the choice.
+  await page.getByRole('button', { name: /^SwingPoints/ }).click();
+  await expect(choice).toBeHidden();
+  await expect(page.locator('#swingpoints-form')).toBeVisible();
+  await expect(page.locator('#favourites-sub')).toHaveText('From SwingPoints');
+  await page.getByRole('button', { name: 'Choose another way' }).click();
+  await expect(choice).toBeVisible();
+  await page.getByRole('button', { name: /^My own list/ }).click();
+  await expect(add).toBeVisible();
+  await expect(add).toBeFocused();
+  await expect(page.locator('#swingpoints-form')).toBeHidden();
+  await page.getByRole('button', { name: 'Choose another way' }).click();
+
+  // With SwingPoints synced there is no way to add someone by hand, and no Back.
+  await page.getByRole('button', { name: /^SwingPoints/ }).click();
+  await page.locator('#swingpoints-email').fill('dancer@example.com');
+  await page.locator('#swingpoints-password').fill('correct horse');
+  await page.getByRole('button', { name: 'Sign in and sync' }).click();
+  await expect(page.locator('#favourites-status')).toHaveText('Synced 3 favourites from SwingPoints.');
+  await expect(page.getByRole('button', { name: 'Choose another way' })).toBeHidden();
+  await expect(add).toBeHidden();
+  await expect(page.locator('#favourites-list .remove-button, #favourites-list [data-set-me]')).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator('#favourites-list .favourite-name')).toHaveText(['Alan Turing', 'Emilie du Chatelet', 'Someone Elsewhere']);
+  await expect(choice).toBeHidden();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.locator('#confirm-dialog').getByRole('button', { name: 'Log out' }).click();
+  await expect(page.locator('#favourites-status')).toHaveText('Logged out. Your SwingPoints login and favourites were removed from this device.');
+  await expect(choice).toBeVisible();
+  await expect(page.locator('#favourites-list .favourite')).toHaveCount(0);
+});
+
+// Adds a dancer to your own list with the + button's dialog.
+async function addOwnFavourite(page, text) {
+  await page.getByRole('button', { name: 'Add a dancer' }).click();
+  await expect(page.locator('#favourite-dialog')).toBeVisible();
+  await page.locator('#favourite-query').fill(text);
+  await page.locator('#favourite-query').press('Enter');
+}
+
+test('keeps a list of your own, added by name and WSDC number', async ({ page, source }) => {
+  await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^My own list/ }).click();
+  const status = page.locator('#favourites-status');
+  const dialog = page.locator('#favourite-dialog');
+  const query = page.locator('#favourite-query');
+  const note = page.locator('#favourite-form-note');
+  const followed = page.locator('#favourites-list .swipe-row .favourite-name');
+  await expect(page.locator('#favourites-list .empty-state')).toHaveText('Tap + to add the dancers you like to watch.');
+
+  await page.getByRole('button', { name: 'Add a dancer' }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('Add a dancer');
+  await expect(query).toBeFocused();
+  await query.fill('1001');
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(status).toHaveText('Added Alan Turing (WSDC #1001).');
+  const alan = page.locator('#favourites-list .favourite', { hasText: 'Alan Turing' });
+  await expect(alan.locator('.favourite-meta')).toHaveText('WSDC #1001 · Leader');
+  await expect(alan.locator('.division-chip')).toHaveText('Novice 12 pts');
+  // Once there is a list, there is no going back to the choice but by emptying it.
+  await expect(page.getByRole('button', { name: 'Choose another way' })).toBeHidden();
+  await expect(page.locator('#favourites-sub')).toHaveText('My own list');
+  await expect(page.locator('#favourites-refresh-button')).toBeHidden();
+
+  await addOwnFavourite(page, 'Émilie du Châtelet');
+  await expect(status).toHaveText('Added Émilie du Châtelet.');
+  // Someone already there keeps the dialog open, saying so.
+  await addOwnFavourite(page, '#1001');
+  await expect(note).toHaveText('Alan Turing (WSDC #1001) is already on your list.');
+  await query.fill('émilie DU châtelet');
+  await expect(note).toBeHidden();
+  await query.press('Enter');
+  await expect(note).toHaveText('Émilie du Châtelet is already on your list.');
+  await query.fill('Alan Turing');
+  await query.press('Enter');
+  await expect(note).toHaveText('Alan Turing is already on your list.');
+
+  // A number no one has. The registry can't tell that from being down; scoring.dance's API can.
+  await query.fill('9999');
+  await query.press('Enter');
+  await expect(note).toContainText(source === 'api' ? 'No dancer has WSDC number 9999.' : 'The WSDC registry found no dancer with number 9999.');
+  await expect(query).toHaveValue('9999');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Someone added by name and then by number is one dancer, with the number.
+  await addOwnFavourite(page, 'Grace Hopper');
+  await expect(status).toHaveText('Added Grace Hopper.');
+  await addOwnFavourite(page, '2002');
+  await expect(status).toHaveText('Added Grace Hopper (WSDC #2002).');
+  await expect(followed).toHaveText(['Alan Turing', 'Émilie du Châtelet', 'Grace Hopper']);
+  await expect(page.locator('#favourites-list .favourite', { hasText: 'Grace Hopper' }).locator('.favourite-meta')).toHaveText('WSDC #2002 · Follower & leader');
+  await expect(page.locator('#favourites-note')).toHaveText('3 dancers · on this device');
+
+  // With a mouse, each dancer has a trash button.
+  await page.getByRole('button', { name: 'Remove Grace Hopper' }).click();
+  await expect(status).toHaveText('Grace Hopper removed from your favourites.');
+
+  // The list stays, and works at events as SwingPoints' does.
+  await page.reload();
+  await expect(followed).toHaveText(['Alan Turing', 'Émilie du Châtelet']);
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Swing Open 2026/ }).click();
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await expect(page.locator('#favourites-banner-copy')).toHaveText('2 favourites here aren\'t on your watch list yet.');
+  await page.locator('#favourites-banner-button').click();
+  await expect(page.locator('#bulk-copy')).toContainText('2 of your 2 favourites compete at Mock Swing Open 2026.');
+  await page.getByRole('button', { name: 'Add 2 people' }).click();
+  await expect(card(page, 'Alan Turing')).toBeVisible();
+  await expect(card(page, 'Émilie du Châtelet')).toBeVisible();
+});
+
+test('sets who you are on your own list, apart from the dancers you follow', async ({ page }) => {
+  await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^My own list/ }).click();
+  const status = page.locator('#favourites-status');
+  const dialog = page.locator('#favourite-dialog');
+  const you = page.locator('#favourites-list .favourite').first();
+  await expect(page.locator('#favourites-list .list-section-title')).toHaveText(['You', 'Following']);
+  // Not set: an outline with a Set button.
+  await expect(you).toHaveClass(/favourite-unset/);
+  await expect(you.locator('.favourite-name')).toHaveText('Not set');
+  await expect(you).toHaveCSS('border-top-style', 'dashed');
+
+  await page.getByRole('button', { name: 'Set your name or WSDC number' }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('You');
+  await expect(page.locator('#favourite-clear')).toBeHidden();
+  await page.locator('#favourite-query').fill('3003');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(status).toHaveText('Saved you as Ada King Lovelace (WSDC #3003).');
+  await expect(you).not.toHaveClass(/favourite-unset/);
+  await expect(you).toHaveCSS('border-top-style', 'none');
+  await expect(you.locator('.favourite-name')).toHaveText('Ada King Lovelace');
+  // You alone make a list: there is no going back to the choice.
+  await expect(page.getByRole('button', { name: 'Choose another way' })).toBeHidden();
+  await expect(page.locator('#favourites-note')).toHaveText('0 dancers · on this device');
+
+  // You aren't one of the dancers you follow.
+  await addOwnFavourite(page, 'ada lovelace king');
+  await expect(page.locator('#favourite-form-note')).toHaveText('Ada King Lovelace is already set as you.');
+  await page.locator('#favourite-query').fill('Grace Hopper');
+  await page.locator('#favourite-query').press('Enter');
+  await expect(status).toHaveText('Added Grace Hopper.');
+
+  // Change shows who you are; Remove yourself clears it, and the dancers stay.
+  await page.getByRole('button', { name: 'Change your name or WSDC number' }).click();
+  await expect(page.locator('#favourite-query')).toHaveValue('3003');
+  await page.locator('#favourite-clear').click();
+  await expect(dialog).toBeHidden();
+  await expect(status).toHaveText('You are no longer set on your list.');
+  await expect(you).toHaveClass(/favourite-unset/);
+  await expect(page.locator('#favourites-list .swipe-row .favourite-name')).toHaveText(['Grace Hopper']);
+
+  // Remove all takes you too, and the page asks again.
+  await page.getByRole('button', { name: 'Set your name or WSDC number' }).click();
+  await page.locator('#favourite-query').fill('Ada Lovelace');
+  await page.locator('#favourite-query').press('Enter');
+  await expect(status).toHaveText('Saved you as Ada Lovelace.');
+  await page.getByRole('button', { name: 'Remove all' }).click();
+  await expect(page.locator('#confirm-copy')).toHaveText('This removes the dancer on your list and who you are from this device. Your watch list stays as it is.');
+  await page.locator('#confirm-dialog').getByRole('button', { name: 'Remove all' }).click();
+  await expect(status).toHaveText('Your favourites were removed from this device.');
+  await expect(page.locator('#favourites-choice')).toBeVisible();
+
+  // At an event you come first in bulk add, and your card stays at the top.
+  await page.getByRole('button', { name: /^My own list/ }).click();
+  await page.getByRole('button', { name: 'Set your name or WSDC number' }).click();
+  await page.locator('#favourite-query').fill('3003');
+  await page.locator('#favourite-query').press('Enter');
+  await expect(status).toHaveText('Saved you as Ada King Lovelace (WSDC #3003).');
+  await addOwnFavourite(page, 'Grace Hopper');
+  await expect(status).toHaveText('Added Grace Hopper.');
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Swing Open 2026/ }).click();
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await expect(page.locator('#favourites-banner-copy')).toHaveText('You and 1 favourite here aren\'t on your watch list yet.');
+  await page.locator('#favourites-banner-button').click();
+  await expect(page.locator('#bulk-list .bulk-name').first()).toContainText('You');
+  await expect(page.locator('#bulk-list .bulk-name').first()).toContainText('In your favourites: Ada King Lovelace');
+  await page.getByRole('button', { name: 'Add 2 people' }).click();
+  await expect(page.locator('#results .participant-name')).toHaveText(['Ada Lovelace', 'Grace Hopper']);
+});
+
+test('looks a WSDC number up on scoring.dance when the registry fails', async ({ page, setMock, source }) => {
+  await setMock({ wsdcDown: true });
+  await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^My own list/ }).click();
+  await addOwnFavourite(page, '2002');
+  if (source === 'api') {
+    await expect(page.locator('#favourites-status')).toHaveText('Added Grace Hopper (WSDC #2002).');
+    await expect(page.locator('#favourites-list .swipe-row .favourite-meta')).toHaveText('WSDC #2002 · Follower & leader');
+    await expect(page.locator('#favourites-list .swipe-row .division-chip')).toHaveText('Novice 3 pts');
+  } else {
+    // The website's WSDC pages can't be read by other sites, so all that is left is to say what
+    // the registry said.
+    await expect(page.locator('#favourite-form-note')).toContainText('The WSDC registry found no dancer with number 2002.');
+    await expect(page.locator('#favourites-list .swipe-row')).toHaveCount(0);
+  }
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  // Drags a finger from the right end of `row` to the left by `distance` pixels.
+  async function swipeLeft(page, row, distance) {
+    const box = await row.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const y = box.y + box.height / 2;
+    const x = box.x + box.width - 30;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 8; step += 1) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - (distance * step) / 8, y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+
+  test('removes dancers of your own list by swiping, and asks again once it is empty', async ({ page }) => {
+    await page.goto('/#favourites');
+    await page.getByRole('button', { name: /^My own list/ }).click();
+    for (const name of ['Ada Lovelace', 'Alan Turing']) {
+      await addOwnFavourite(page, name);
+      await expect(page.locator('#favourites-status')).toHaveText(`Added ${name}.`);
+    }
+    const rows = page.locator('#favourites-list .swipe-row');
+
+    // A short swipe reveals Delete; tapping it removes the dancer.
+    await swipeLeft(page, rows.first(), 70);
+    await expect(rows.first()).toHaveClass(/is-swiped/);
+    await rows.first().locator('.swipe-delete').tap();
+    await expect(page.locator('#favourites-status')).toHaveText('Ada Lovelace removed from your favourites.');
+    await expect(rows).toHaveCount(1);
+
+    // A long one removes the last, and the page asks again where favourites should come from.
+    await swipeLeft(page, rows.first(), 300);
+    await expect(page.locator('#favourites-status')).toHaveText('Alan Turing removed from your favourites. Your list is empty, so you can choose again where your favourites come from.');
+    await expect(page.locator('#favourites-choice')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a dancer' })).toBeHidden();
+    await page.reload();
+    await expect(page.locator('#favourites-choice')).toBeVisible();
+  });
 });
 
 function competition(person, title) {
@@ -994,6 +1254,7 @@ test('asks before adding a bib that one event could not be checked for', async (
 
 test('offers a favourite at each event they compete at', async ({ page }) => {
   await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^SwingPoints/ }).click();
   await page.locator('#swingpoints-email').fill('dancer@example.com');
   await page.locator('#swingpoints-password').fill('correct horse');
   await page.getByRole('button', { name: 'Sign in and sync' }).click();

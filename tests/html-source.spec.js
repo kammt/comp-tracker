@@ -274,7 +274,8 @@ test('says what isn\'t there', async ({ page }) => {
   expect((await call(page, 'rounds', '999999')).error.kind).toBe('notFound');
   expect((await call(page, 'participant', '999999', '1')).error.kind).toBe('notFound');
   expect((await call(page, 'search', '474', '%', 100)).error.kind).toBe('unsupported');
-  expect(await page.evaluate(() => window.makeSource().capabilities)).toEqual({ search: false, partnerBibs: true, startTimes: false });
+  expect((await call(page, 'wsdcDancer', '15000')).error.kind).toBe('unsupported');
+  expect(await page.evaluate(() => window.makeSource().capabilities)).toEqual({ search: false, partnerBibs: true, startTimes: false, wsdc: false });
 });
 
 test('reads a closed event from its results', async ({ page }) => {

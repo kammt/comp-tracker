@@ -366,8 +366,16 @@ html, body { overscroll-behavior-y: contain; }
 .roster-status .dialog-copy { flex: 1 1 12em; margin: 0; }
 .roster-status .dialog-copy.is-error { color: #8d322a; }
 .button-small { flex: none; padding: 8px 13px; font-size: .88rem; }
-/* Favourites from SwingPoints, as the same grouped list as the watch list. */
+/* Favourites from SwingPoints or your own list, as the same grouped list as the watch list. */
 #favourites-view .navbar { margin-bottom: 12px; }
+#favourites-status { margin: 0 0 14px; }
+/* Where they come from: two rows to pick from, as in the phone's own Settings. */
+.favourites-choice { max-width: 560px; }
+.favourites-choice > .dialog-copy { margin: 0 4px 4px; color: var(--ink); font-size: .95rem; line-height: 1.45; }
+.settings-option { cursor: pointer; }
+.settings-option:active { background: var(--row-active); }
+.settings-option:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: -2px; }
+.settings-chevron { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .connect-form { margin-bottom: 18px; }
 .connect-form .dialog-copy { margin: 0; color: var(--ink); font-size: .95rem; }
 .connect-form .field-note { margin: 2px 0 0; }
@@ -377,6 +385,19 @@ html, body { overscroll-behavior-y: contain; }
 .favourites { margin: 0; padding: 0; list-style: none; background: var(--group); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
 .favourite { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; }
 .favourite + .favourite { border-top: 1px solid var(--hair); }
+/* A row that swipes: its content slides on the track, over the Delete capsule. */
+.favourite.swipe-row { --swipe-size: 40px; --swipe-gap: 16px; display: block; min-height: 0; padding: 0; }
+.favourite.swipe-row .swipe-delete { right: 8px; }
+.favourite.swipe-row .swipe-delete svg { width: 20px; height: 20px; }
+.favourite > .swipe-track { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 8px 8px 14px; background: var(--group); }
+.favourite .remove-button { margin-right: -2px; }
+/* You on your own list: a card with a Set or Change button, only outlined while not set. */
+.favourite-unset { border: 1.5px dashed #bdc9c0; border-radius: 18px; }
+.favourite-unset .favourite-name { color: var(--muted); }
+.favourite-action { flex: none; min-height: 32px; padding: 0 14px; color: var(--ink); background: var(--surface); border: 0; border-radius: 999px; font-size: .86rem; font-weight: 700; transition: transform .25s var(--spring); }
+.favourite-unset .favourite-action { color: var(--on-accent); background: var(--mint); }
+.favourite-action:active { transform: scale(.95); }
+.favourite-action:focus-visible { outline: 2px solid var(--mint-strong); outline-offset: 2px; }
 .favourite-main { display: grid; flex: 1; min-width: 0; gap: 1px; }
 .favourite-name { font-size: .95rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .favourite-meta { color: var(--muted); font-size: .78rem; }
@@ -470,7 +491,7 @@ html, body { overscroll-behavior-y: contain; }
 	.button-danger { color: var(--danger-ink); background: var(--danger-bg); border-color: var(--danger-line); }
 	.status-banner[data-kind="error"], .participant-error { color: var(--danger-ink); background: var(--danger-bg); }
 	.roster-status .dialog-copy.is-error { color: var(--danger-ink); }
-	.empty-state { border-color: var(--dash); }
+	.empty-state, .favourite-unset { border-color: var(--dash); }
 	.change-label { color: var(--on-accent); }
 	.round-result.callback, .round-watch { background: rgba(111,224,169,.16); }
 	.round-result.alternate { background: rgba(245,196,81,.16); }
@@ -489,21 +510,22 @@ html, body { overscroll-behavior-y: contain; }
 /* ---- No zooming: double-tap zoom off here, pinch blocked by the viewport tag and in app.js ---- */
 html { touch-action: manipulation; }
 
-/* ---- Swipe a watch list card left to delete ---- */
+/* ---- Swipe a watch list card, or a dancer of your own favourites, left to delete ---- */
+/* --swipe-size is the Delete circle's, --swipe-gap the room beside it (read by app.js too). */
 :root { --swipe-red: #d93a2e; }
-.participant[data-person] { position: relative; touch-action: pan-y; }
+.swipe-row { --swipe-size: 52px; --swipe-gap: 10px; position: relative; touch-action: pan-y; }
 .swipe-track { position: relative; z-index: 1; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-.swipe-delete { position: absolute; top: 50%; right: 0; display: grid; place-items: center; width: max(52px, calc(var(--swipe-reveal, 0px) - 10px)); height: 52px; padding: 0; overflow: hidden; color: #fff; background: var(--swipe-red); border: 0; border-radius: 999px; visibility: hidden; transform: translateY(-50%) scale(var(--swipe-scale, 0)); transform-origin: right center; transition: width .3s cubic-bezier(.2, .8, .2, 1), transform .3s cubic-bezier(.2, .8, .2, 1); }
+.swipe-delete { position: absolute; top: 50%; right: 0; display: grid; place-items: center; width: max(var(--swipe-size), calc(var(--swipe-reveal, 0px) - var(--swipe-gap))); height: var(--swipe-size); padding: 0; overflow: hidden; color: #fff; background: var(--swipe-red); border: 0; border-radius: 999px; visibility: hidden; transform: translateY(-50%) scale(var(--swipe-scale, 0)); transform-origin: right center; transition: width .3s cubic-bezier(.2, .8, .2, 1), transform .3s cubic-bezier(.2, .8, .2, 1); }
 .swipe-delete svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.participant.is-swiped .swipe-delete { visibility: visible; }
-.participant.is-dragging .swipe-track, .participant.is-dragging .swipe-delete { transition: none; }
-.participant.is-removing { overflow: hidden; transition: height .3s ease .1s, margin .3s ease .1s, opacity .25s ease .1s; }
+.swipe-row.is-swiped > .swipe-delete { visibility: visible; }
+.swipe-row.is-dragging > .swipe-track, .swipe-row.is-dragging > .swipe-delete { transition: none; }
+.swipe-row.is-removing { overflow: hidden; transition: height .3s ease .1s, margin .3s ease .1s, opacity .25s ease .1s; }
 @media (prefers-reduced-motion: reduce) { .swipe-track, .swipe-delete { transition: none; } }
 @media (prefers-color-scheme: dark) { :root { --swipe-red: #ff453a; } }
 /* Touch screens delete by swiping, so the trash icon only shows where there is a mouse. It stays
    available to screen readers, whose swipe gestures navigate instead of revealing Delete. */
 @media (hover: none) and (pointer: coarse) {
-  .participant-header .remove-button { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .participant-header .remove-button, .favourite .remove-button { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ---- Several events: each gets a colour, shown as a dot beside its name ---- */
