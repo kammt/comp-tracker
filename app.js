@@ -1881,6 +1881,15 @@ function partialRosterText(events, many, included, nobody) {
   return ` No start lists are public yet${where}, so ${what}.`;
 }
 
+// Events whose competitor list came back empty although it was searched: no one is registered
+// on scoring.dance yet (the organisers enter them later). A list read without a search is
+// partialRosterText's to explain.
+function emptyRosterText(events, many) {
+  const empty = events.filter((event) => !event.roster.people.length && !event.roster.partial);
+  if (!empty.length) return '';
+  return ` No one is registered yet${many ? ` at ${empty.map(eventTitleOf).join(' and ')}` : ''}.`;
+}
+
 function loadedRosters() {
   return (state?.events || []).filter((event) => event.roster);
 }
@@ -1898,7 +1907,10 @@ function renderRosterStatus() {
   else if (loaded.length) {
     const count = loaded.reduce((sum, event) => sum + event.roster.people.length, 0);
     const oldest = loaded.map((event) => event.roster.fetchedAt).sort()[0];
-    copy = `${count} competitor${count === 1 ? '' : 's'}${events.length > 1 ? ` at ${loaded.length === 1 ? eventTitleOf(loaded[0]) : `${loaded.length} events`}` : ''} · loaded ${formatTime(oldest)}`;
+    // Only the events where someone was found count; emptyRosterText names the others.
+    const listed = loaded.filter((event) => event.roster.people.length);
+    copy = `${count} competitor${count === 1 ? '' : 's'}${events.length > 1 && listed.length ? ` at ${listed.length === 1 ? eventTitleOf(listed[0]) : `${listed.length} events`}` : ''} · loaded ${formatTime(oldest)}.`;
+    copy += emptyRosterText(loaded, events.length > 1);
     copy += partialRosterText(loaded, events.length > 1, 'are included', 'no one is listed until they are');
     // A list read without a search has only the start lists that are out, which can be some of them.
     if (loaded.some((event) => event.roster.searched === false && !event.roster.partial && !event.roster.complete)) copy += ' Someone missing? They show up once their start lists are out.';
@@ -3647,6 +3659,7 @@ function renderBulkDialog() {
   if (!mine.length) copy = `${favouritesText} ${foundDancers.size === 1 ? 'competes' : 'compete'} at ${where}.`;
   else copy = total ? `You and ${favouritesText} compete at ${where}.` : `You compete at ${where}.`;
   copy += ` Competitor list${rosters.length > 1 ? 's' : ''} loaded ${formatTime(oldest)}.`;
+  copy += emptyRosterText(rosters, many);
   copy += partialRosterText(rosters, many, 'were checked', 'no one could be checked');
   const missingRosters = state.events.filter((event) => !event.roster);
   if (missingRosters.length) copy += ` ${missingRosters.map(eventTitleOf).join(' and ')} not checked yet: reload the competitor list.`;

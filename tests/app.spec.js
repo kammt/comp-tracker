@@ -1192,6 +1192,24 @@ test('searches the competitor lists of every event by name', async ({ page }) =>
   await expect(card(page, 'Margaret Hamilton').locator('.participant-event')).toHaveText('Mock Winter Swing 2026');
 });
 
+test('says which events have no one registered yet', async ({ page, setMock, source }) => {
+  await setMock({ winterNobodyRegistered: true });
+  await openEvent(page);
+  await addWinterEvent(page);
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  const copy = page.locator('#roster-copy');
+  // The count names the one event where anyone was found, not "at 2 events".
+  await expect(copy).toContainText(/\d+ competitors at Mock Swing Open 2026 · loaded \S+\./);
+  // The API's search finds no one there; the website, which has no search, knows no one
+  // before the start lists are out and says so instead.
+  await expect(copy).toContainText(source === 'api'
+    ? 'No one is registered yet at Mock Winter Swing 2026.'
+    : 'No start lists are public yet at Mock Winter Swing 2026, so no one is listed until they are.');
+  if (source !== 'api') await expect(copy).not.toContainText('No one is registered yet');
+});
+
 test('removes an event with the people watched there', async ({ page }) => {
   await openEvent(page);
   await addByBib(page, '2');

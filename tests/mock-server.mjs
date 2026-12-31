@@ -76,6 +76,9 @@ const INITIAL_STATE = {
   winterInfoBroken: false,
   // The winter event's round list requests fail (a server error).
   winterRoundsBroken: false,
+  // No one is registered at the winter event yet (as events 466 and 475 the day they began): its
+  // search finds no one and its heat lists are not public.
+  winterNobodyRegistered: false,
   // A pairs contest, in which both partners have their own bib (as event 476's Chocolate contest
   // Semis): see PAIRS below.
   pairsContest: false,
@@ -320,6 +323,7 @@ function marshList(roundId, state) {
   if (state.pairsContest && PAIRS_ROUNDS.map(String).includes(roundId)) return ok({ heats: pairHeats(roundId) });
   switch (roundId) {
     case String(WINTER_PRELIM): {
+      if (state.winterNobodyRegistered) return apiError(87, 'Marshalling list not public yet. Come back later.');
       const heats = {};
       for (const [bib, person] of Object.entries(WINTER_PEOPLE)) {
         heats[person.heat] ||= { heat: person.heat, leader: [], follower: [] };
@@ -448,7 +452,7 @@ function scoringDance(method, params, state) {
     case 'participant.info':
       return params.get('event') === String(WINTER_ID) ? winterInfo(params.get('bib'), state) : participantInfo(params.get('bib'), state);
     case 'participant.search':
-      return ok({ results: params.get('event') === String(WINTER_ID) ? winterSearch(params.get('q') || '') : search(params.get('q') || '', state) });
+      return ok({ results: params.get('event') === String(WINTER_ID) ? (state.winterNobodyRegistered ? [] : winterSearch(params.get('q') || '')) : search(params.get('q') || '', state) });
     case 'round.marshlist': return marshList(params.get('round'), state);
     case 'round.result': return roundResult(params.get('round'), state);
     case 'wsdc.dancer': {
