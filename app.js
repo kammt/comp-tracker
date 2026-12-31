@@ -131,6 +131,7 @@ const elements = {
   settingsForm: document.querySelector('#settings-form'),
   sourceChoices: [...document.querySelectorAll('#settings-form input[name="dataSource"]')],
   apiSettings: document.querySelector('#api-settings'),
+  fullRoster: document.querySelector('#full-roster'),
   apiKey: document.querySelector('#api-key'),
   apiKeyToggle: document.querySelector('#api-key-toggle'),
   rateLimitRow: document.querySelector('#rate-limit-row'),
@@ -995,7 +996,39 @@ function pairedCompetition(competition, lists, participant, before) {
   return { ...competition, partner: partner || competition.partner, rounds, paired: true };
 }
 
-const ROSTER_SEARCH_LIMIT = 100;
+// The most people one participant search gives, however many are asked for. The tests lower it.
+const ROSTER_SEARCH_LIMIT = window.COMPTRACKER_SEARCH_LIMIT || 100;
+// "Find everyone" (Settings, API only; off unless turned on): past the first search's limit,
+// fetchRoster searches for each of these letters too. On the real site that found 271 of 273
+// people at an event of that size; searching letter pairs as well found the other 2, for ~120
+// more requests, so it stops at single letters.
+const SWEEP_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+// Letter searches under way at once, per event.
+const SWEEP_CONCURRENCY = 4;
+
+function fullRosterEnabled() {
+  return prefs.fullRoster === true;
+}
+
+// The people every letter's search gives (see SWEEP_LETTERS), and whether any search failed.
+// A problem with the API key or plan stops the rest, which would fail the same way.
+async function sweepSearch(eventId) {
+  const people = [];
+  let failed = false;
+  const queue = [...SWEEP_LETTERS];
+  await Promise.all(Array.from({ length: SWEEP_CONCURRENCY }, async () => {
+    while (queue.length) {
+      const letter = queue.shift();
+      try {
+        people.push(...((await dataSource().search(eventId, letter, ROSTER_SEARCH_LIMIT))?.results || []));
+      } catch (error) {
+        failed = true;
+        if (isAccountError(error)) queue.length = 0;
+      }
+    }
+  }));
+  return { people, failed };
+}
 
 // Everyone a round's heat list (round.marshlist, as the source gives it) names, with or without a bib.
 function heatListEntries(list) {
@@ -1066,8 +1099,9 @@ function renameWatched(current, from, to) {
 // Builds the list of everyone competing, for searching by name. The API has no "list all"
 // call: its participant search matches everyone with `q=%` but returns at most 100 people,
 // so the start list of every round is read as well. The search still covers people whose
-// start lists are not public yet. A source without a search (see DataSource.capabilities)
-// has the start lists alone, so before any is public it knows no one.
+// start lists are not public yet. With "Find everyone" on, an event the first search can't
+// cover is searched letter by letter as well (sweepSearch). A source without a search (see
+// DataSource.capabilities) has the start lists alone, so before any is public it knows no one.
 async function fetchRoster(eventId) {
   const rounds = await fetchEventRounds(eventId);
   const searchable = dataSource().capabilities.search;
@@ -1089,6 +1123,10 @@ async function fetchRoster(eventId) {
   }));
   const searchResults = search.status === 'fulfilled' ? search.value?.results || [] : [];
   searchResults.forEach((person) => add(person.bib, person.name));
+  const capped = searchResults.length >= ROSTER_SEARCH_LIMIT;
+  const allListed = rounds.length > 0 && lists.every((item) => item.status === 'fulfilled');
+  const sweep = searchable && capped && !allListed && fullRosterEnabled() ? await sweepSearch(eventId) : null;
+  sweep?.people.forEach((person) => add(person.bib, person.name));
   const known = new Set([...people.values()].map(personKey));
   const nameOnly = new Map();
   withoutBib.map(cleanName).filter((name) => name && !known.has(personKey(name))).forEach((name) => { if (!nameOnly.has(personKey(name))) nameOnly.set(personKey(name), name); });
@@ -1101,12 +1139,14 @@ async function fetchRoster(eventId) {
     eventId: String(eventId),
     fetchedAt: new Date().toISOString(),
     people: [...[...people].map(([bib, name]) => ({ bib, name })), ...[...nameOnly.values()].map((name) => ({ bib: '', name }))].sort((a, b) => a.name.localeCompare(b.name)),
-    // Without any public start list only the search's first 100 people are known, or no one
-    // without a search (`searched: false`).
-    partial: !listsLoaded && (!searchable || searchResults.length >= ROSTER_SEARCH_LIMIT),
+    // Without any public start list only the search's first 100 people are known (unless the
+    // letter searches all answered), or no one without a search (`searched: false`).
+    partial: !listsLoaded && (!searchable || (capped && (!sweep || sweep.failed))),
     // Every round's list was read, so no one can be missing.
-    ...(rounds.length && lists.every((item) => item.status === 'fulfilled') ? { complete: true } : {}),
+    ...(allListed ? { complete: true } : {}),
     ...(searchable ? {} : { searched: false }),
+    // The letters were searched too (`swept`), so a partial list has more than the first 100.
+    ...(sweep ? { swept: true } : {}),
   };
 }
 
@@ -1872,13 +1912,20 @@ function openChooseEventDialog(bib, found, failed = []) {
 }
 
 // What competitor lists loaded before any start list was public leave out: past the search's
-// first 100 people, or everyone for a source without a search (fetchRoster).
-function partialRosterText(events, many, included, nobody) {
+// first 100 people (or whoever letter searches that failed would have found), or everyone for a
+// source without a search (fetchRoster). With the API, `hint` points to "Find everyone" while
+// it is off.
+function partialRosterText(events, many, included, nobody, hint = false) {
   const partial = events.filter((event) => event.roster.partial);
   if (!partial.length) return '';
   const where = many ? ` at ${partial.map(eventTitleOf).join(' and ')}` : '';
-  const what = partial.every((event) => event.roster.searched === false) ? nobody : `only the first ${ROSTER_SEARCH_LIMIT} registered people ${included}`;
-  return ` No start lists are public yet${where}, so ${what}.`;
+  let what;
+  if (partial.every((event) => event.roster.searched === false)) what = nobody;
+  else if (partial.every((event) => event.roster.swept)) what = 'some registered people may be missing';
+  else what = `only the first ${ROSTER_SEARCH_LIMIT} registered people ${included}`;
+  const more = hint && !fullRosterEnabled() && partial.some((event) => event.roster.searched !== false)
+    ? ' Turn on Find everyone in Settings to load the rest.' : '';
+  return ` No start lists are public yet${where}, so ${what}.${more}`;
 }
 
 // Events whose competitor list came back empty although it was searched: no one is registered
@@ -1911,7 +1958,7 @@ function renderRosterStatus() {
     const listed = loaded.filter((event) => event.roster.people.length);
     copy = `${count} competitor${count === 1 ? '' : 's'}${events.length > 1 && listed.length ? ` at ${listed.length === 1 ? eventTitleOf(listed[0]) : `${listed.length} events`}` : ''} · loaded ${formatTime(oldest)}.`;
     copy += emptyRosterText(loaded, events.length > 1);
-    copy += partialRosterText(loaded, events.length > 1, 'are included', 'no one is listed until they are');
+    copy += partialRosterText(loaded, events.length > 1, 'are included', 'no one is listed until they are', true);
     // A list read without a search has only the start lists that are out, which can be some of them.
     if (loaded.some((event) => event.roster.searched === false && !event.roster.partial && !event.roster.complete)) copy += ' Someone missing? They show up once their start lists are out.';
     if (missing.length) copy += ` Reload to add ${missing.map(eventTitleOf).join(' and ')}.`;
@@ -3732,6 +3779,7 @@ function fillSettingsForm() {
   const settings = dataSourceSettings();
   elements.sourceChoices.forEach((input) => { input.checked = input.value === settings.kind; });
   elements.apiKey.value = settings.apiKey;
+  elements.fullRoster.checked = fullRosterEnabled();
   elements.proxyAddress.value = settings.proxy;
   elements.apiUrl.value = settings.apiUrl;
   [elements.proxyAddress, elements.apiUrl].forEach((input) => setFieldError(input, ''));
@@ -3843,6 +3891,11 @@ async function runConnectionTest() {
 elements.settingsForm.addEventListener('change', (event) => {
   const input = event.target;
   if (input.name === 'dataSource') applyDataSource({ kind: input.value });
+  else if (input === elements.fullRoster) {
+    // Applies from the next time a competitor list loads.
+    prefs.fullRoster = input.checked;
+    savePrefs();
+  }
   else if (SETTINGS_FIELDS.has(input.id)) saveSettingsField(input);
 });
 // Enter in a field saves it and puts the keyboard away. A form with several fields and no submit

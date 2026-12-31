@@ -200,6 +200,15 @@
               <div id="rate-limit-row" class="settings-row settings-value" hidden><span>Requests left</span><span id="rate-limit-value"></span></div>
             </div>
             <p id="api-key-note" class="list-section-note">Get one at <a href="https://rapidapi.com/goo1/api/scoring-dance" target="_blank" rel="noopener">RapidAPI</a>; there's a free plan. Your key stays on this device and is only sent to the API.</p>
+
+            <h2 class="list-section-title">Competitor list</h2>
+            <div class="settings-group">
+              <label class="settings-row settings-switch">
+                <span class="settings-row-main"><span class="settings-row-title">Find everyone</span></span>
+                <input id="full-roster" name="fullRoster" type="checkbox" role="switch" aria-describedby="full-roster-note" />
+              </label>
+            </div>
+            <p id="full-roster-note" class="list-section-note">The API's search gives at most 100 people, so an event with more lists only the first 100 who registered. This also searches once per letter to find the rest: 26 more requests per event with over 100 people, each time the list loads.</p>
           </div>
 
           <div class="settings-group settings-test">

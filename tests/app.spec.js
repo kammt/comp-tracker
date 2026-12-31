@@ -1210,6 +1210,59 @@ test('says which events have no one registered yet', async ({ page, setMock, sou
   if (source !== 'api') await expect(copy).not.toContainText('No one is registered yet');
 });
 
+test('finds everyone past the search\'s limit only with Find everyone on', async ({ page, setMock, source }) => {
+  test.skip(source === 'html', 'The website has no search; Find everyone is an API setting.');
+  // The search gives 4 people at most here; the winter event has 5, and no public start lists.
+  await page.addInitScript(() => { window.COMPTRACKER_SEARCH_LIMIT = 4; });
+  await setMock({ winterListsPrivate: true });
+  const searches = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/participant.search.json')) searches.push(url.searchParams.get('q'));
+  });
+  await page.goto('/');
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Winter Swing 2026/ }).click();
+  const loadList = async (name) => {
+    searches.length = 0;
+    await page.locator('#add-person-button').click();
+    await page.getByRole('tab', { name: 'By name' }).click();
+    await page.getByRole('button', { name }).click();
+    await expect(page.locator('#roster-button-label')).toHaveText('Reload');
+  };
+
+  // Off by default: one search, its first 4 people, and a pointer to the setting.
+  await loadList('Load competitor list');
+  await expect(page.locator('#roster-copy')).toContainText('4 competitors · loaded');
+  await expect(page.locator('#roster-copy')).toContainText('so only the first 4 registered people are included. Turn on Find everyone in Settings to load the rest.');
+  expect(searches).toEqual(['%']);
+  await page.locator('#close-add-dialog').click();
+
+  // The setting is shown with the API only, off, and with what it costs.
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  const toggle = page.getByRole('switch', { name: 'Find everyone' });
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator('#full-roster-note')).toContainText('26 more requests per event with over 100 people');
+  await page.locator('.settings-switch').click();
+  await expect(toggle).toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('comptracker-prefs')).fullRoster)).toBe(true);
+
+  // On: a search per letter as well, which finds Alan Turing, bib 15.
+  await page.getByRole('tab', { name: 'Watch list' }).click();
+  await loadList('Reload');
+  await expect(page.locator('#roster-copy')).toContainText('5 competitors · loaded');
+  await expect(page.locator('#roster-copy')).not.toContainText('No start lists');
+  // (The first search is still remembered from a moment ago; see API_MEMO_MS.)
+  expect(searches.filter((query) => query !== '%').sort()).toEqual([...'abcdefghijklmnopqrstuvwxyz']);
+  await page.locator('#name-query').fill('turing');
+  await expect(page.locator('#name-suggestions .suggestion')).toContainText(['Alan Turing']);
+
+  // Settings shows no such switch for the website.
+  await page.locator('#close-add-dialog').click();
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await sourceChoice(page, 'Website').click();
+  await expect(toggle).toBeHidden();
+});
+
 test('removes an event with the people watched there', async ({ page }) => {
   await openEvent(page);
   await addByBib(page, '2');
