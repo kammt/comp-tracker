@@ -54,6 +54,9 @@ const INITIAL_STATE = {
   hedyNamesake: false,
   // The organisers added a Strictly Advanced, in which Hedy follows Tim, during the event.
   advancedAdded: false,
+  // With advancedAdded: its heat list isn't out yet, so only Tim's entry, which names Hedy as
+  // his partner, knows the couple (as event 350's Strictly Intermediate did for bib 1260 and 524).
+  advancedUnlisted: false,
   // Charles dances the Strictly prelim with Lise Meitner as well, and only that couple makes the
   // final: Hedy is out of it although Charles, under whose bib she dances, is in.
   charlesTwiceInPrelim: false,
@@ -222,7 +225,7 @@ function roundsList(state) {
     { id: STRICTLY_PRELIM, name: 'Strictly Novice prelim', heats: 2, results_published: state.resultsReleased, start: start('12:00') },
     { id: STRICTLY_FINAL, name: 'Strictly Novice final', heats: finalsOut(state) ? 1 : 0, results_published: state.strictlyFinalScored || state.strictlyFinalUnjudged, start: start('19:00') },
     { id: ROUTINES_FINAL, name: 'Routines final', heats: 1, results_published: false, start: start('20:00') },
-    ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: 1, results_published: false, start: start('21:00') }] : []),
+    ...(state.advancedAdded ? [{ id: ADVANCED_PRELIM, name: 'Strictly Advanced prelim', heats: state.advancedUnlisted ? 0 : 1, results_published: false, start: start('21:00') }] : []),
     // The prelim that never took place isn't on the website's wall (`wall`), as event 476's 7626.
     ...(state.pairsContest ? [
       { id: PAIRS_PRELIM, name: 'Pairs Contest prelim', heats: null, results_published: false, start: start('13:00'), wall: false },
@@ -285,7 +288,7 @@ function participantInfo(bib, state) {
     competitions.push(coupleCompetition('Strictly Novice', strictly[0], rounds));
   }
   const advanced = state.advancedAdded && ADVANCED.find((couple) => String(couple.leader) === bib);
-  if (advanced) competitions.push(coupleCompetition('Strictly Advanced', advanced, [{ id: ADVANCED_PRELIM, type: 'prelim', is_in: true, heats: [advanced.heat] }]));
+  if (advanced) competitions.push(coupleCompetition('Strictly Advanced', advanced, state.advancedUnlisted ? [] : [{ id: ADVANCED_PRELIM, type: 'prelim', is_in: true, heats: [advanced.heat] }]));
   const routine = ROUTINES.find((couple) => String(couple.leader) === bib);
   if (routine) competitions.push(coupleCompetition('Routines', routine, [{ id: ROUTINES_FINAL, type: 'final', is_in: true, heats: [routine.heat] }]));
   const leading = PAIRS.find((pair) => String(pair.leader) === bib);
@@ -352,7 +355,7 @@ function marshList(roundId, state) {
       const finalists = strictlyCouples(state).filter((couple) => couple.final).map((couple) => ({ ...couple, heat: 1 }));
       return finalsOut(state) ? ok({ heats: coupleHeats(state.charlesTwiceInPrelim ? finalists : [...finalists, SECOND_COUPLE]) }) : notPublic();
     }
-    case String(ADVANCED_PRELIM): return state.advancedAdded ? ok({ heats: coupleHeats(ADVANCED) }) : notPublic();
+    case String(ADVANCED_PRELIM): return state.advancedAdded && !state.advancedUnlisted ? ok({ heats: coupleHeats(ADVANCED) }) : notPublic();
     case String(ROUTINES_FINAL):
       if (state.routinesBroken) return apiError(500, 'Internal error');
       return state.routinesListed ? ok({ heats: coupleHeats(ROUTINES) }) : notPublic();

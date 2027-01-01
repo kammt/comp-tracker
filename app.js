@@ -897,13 +897,27 @@ async function followerRounds(rounds, couple, eventRounds, read, previous = []) 
 // requests already made, by round.
 async function addCoupleCompetitions(eventId, eventRounds, lists, participants, previousResults, { infos = new Map(), pages = new Map(), heatLists = new Map() } = {}) {
   const wanted = participants.map((participant) => {
-    if (!lists) return [];
     const key = personKey(participant.name);
     const own = new Set(participant.competitions.map((competition) => competition.title));
-    return [...lists].flatMap(([title, entry]) => (entry.kind === 'couples' && !own.has(title)
+    const listed = [...(lists || [])].flatMap(([title, entry]) => (entry.kind === 'couples' && !own.has(title)
       ? entry.couples.filter((couple) => couple.bib && personKey(couple.follower) === key)
         .map((couple) => ({ title, couple, shared: entry.couples.filter((other) => other.bib === couple.bib).length > 1 }))
       : []));
+    // Before a couple competition's heat lists are out, only its leader's entry knows the couple
+    // (event 350's bib 1260 named Octavia Ciora, bib 524, as his Strictly Intermediate partner;
+    // her own entry listed only her Jack&Jill), and the website may not even list the event's
+    // rounds yet. So a watched leader's entry that names this person counts too, until the lists
+    // can say; without them, what was found before for the competition stands. A Jack&Jill's
+    // drawn partner (see withoutDrawnPartner) has the Jack&Jill on their own entry, so isn't
+    // taken for one.
+    const before = previousResults.find((result) => result.query === participant.query)?.competitions || [];
+    const open = (title) => !own.has(title) && !listed.some((item) => item.title === title)
+      && (lists ? lists.get(title)?.kind !== 'couples' : !before.some((item) => item.coupleBib && item.title === title));
+    const named = [...infos].flatMap(([bib, info]) => (bib === String(participant.query) ? [] : (info?.competitions || [])
+      .filter((item) => item.partner_name && personKey(item.partner_name) === key)
+      .map((item) => ({ title: cleanName(item.name), couple: { bib: String(bib), leader: cleanName(info.name), follower: cleanName(item.partner_name) }, shared: false, named: item.role }))
+      .filter(({ title }) => open(title))));
+    return [...listed, ...named];
   });
   const leaderBibs = [...new Set(wanted.flat().map(({ couple }) => couple.bib))].filter((bib) => !infos.has(bib));
   const settled = await Promise.allSettled(leaderBibs.map((bib) => dataSource().participant(eventId, bib)));
@@ -923,7 +937,7 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
   const enriched = await Promise.all(participants.map(async (participant, index) => {
     const before = previousResults.find((result) => result.query === participant.query)?.competitions || [];
     const previous = before.filter((competition) => competition.coupleBib);
-    const found = (await Promise.all(wanted[index].map(async ({ title, couple, shared }) => {
+    const found = (await Promise.all(wanted[index].map(async ({ title, couple, shared, named }) => {
       const info = leaders.get(couple.bib);
       const competition = info?.competitions?.find((item) => cleanName(item.name) === title);
       if (!info) return previous.find((item) => item.title === title && item.coupleBib === couple.bib) || null;
@@ -935,7 +949,8 @@ async function addCoupleCompetitions(eventId, eventRounds, lists, participants, 
         roundsFailed = roundsFailed || checked.failed;
       }
       return {
-        title, role: ROLE_NAMES.F, partner: cleanName(info.name) || couple.leader, coupleBib: couple.bib, coupleFollower: couple.follower,
+        // A leader's entry says they lead; one that names their partner while following, the other way round.
+        title, role: named === 'F' ? ROLE_NAMES.L : ROLE_NAMES.F, partner: cleanName(info.name) || couple.leader, coupleBib: couple.bib, coupleFollower: couple.follower,
         // The leader's results rows then belong to different couples.
         ...(shared ? { coupleShared: true } : {}),
         rounds,

@@ -1011,6 +1011,29 @@ test('finds a couple competition added during the event', async ({ page, setMock
   await expect(competition(hedy, 'Strictly Advanced').locator('.comp-progress')).toHaveText('prelimHeat 1');
 });
 
+test('finds a couple competition through a watched leader before its heat lists are out', async ({ page, setMock }) => {
+  await setMock({ advancedAdded: true, advancedUnlisted: true });
+  await openEvent(page);
+  await addByName(page, 'hedy');
+  // Tim's card names her too.
+  const hedy = page.locator('#results .participant').filter({ has: page.locator('.participant-name', { hasText: 'Hedy Lamarr' }) });
+  // Nothing tells yet that she dances the Strictly Advanced.
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice']);
+
+  // Tim's entry names her as his partner in it.
+  await addByBib(page, '5');
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Strictly Advanced']);
+  const advanced = competition(hedy, 'Strictly Advanced');
+  await expect(advanced.locator('.meta-line')).toHaveText('Follower · with Tim Berners-Lee');
+  await expect(advanced.locator('.round-row-detail')).toHaveText('Not out yet');
+
+  // Once the heat list is out, it gives her heat.
+  await setMock({ advancedUnlisted: false });
+  await refresh(page);
+  await expect(advanced.locator('.comp-progress')).toHaveText('prelimHeat 1');
+  await expect(hedy.locator('.competition-title')).toHaveText(['Strictly Novice', 'Strictly Advanced']);
+});
+
 test('shows heat lists while the event withholds results it lists as published', async ({ page, setMock }) => {
   await setMock({ resultsReleased: true, resultsWithheld: true });
   await openEvent(page);
