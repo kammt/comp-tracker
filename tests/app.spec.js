@@ -165,12 +165,19 @@ test('marks people whose info changed since the last refresh', async ({ page, se
 
   await setMock({ adaMovedHeat: true });
   await refresh(page);
-  // The app clears the marks 10 seconds after a refresh, so check them right away.
+  // The app clears the marks 10 seconds after a refresh (longer with more than 4 changed), so check them right away.
   await expect(page.locator('#status-line')).toContainText('1 person changed');
   await expect(card(page, 'Ada Lovelace')).toHaveClass(/is-changed/);
   await expect(card(page, 'Ada Lovelace').locator('.change-label')).toHaveText('Changed');
   await expect(card(page, 'Ada Lovelace').locator('.comp-progress')).toHaveText('prelimHeat 3');
   await expect(card(page, 'Grace Hopper')).not.toHaveClass(/is-changed/);
+});
+
+test('keeps the Changed marks longer when more people changed', async ({ page }) => {
+  await page.goto('/');
+  const durations = await page.evaluate(() => [1, 4, 5, 8].map(changedIndicatorDuration));
+  // 10 seconds for up to 4 people, then 2 seconds more for each one past that.
+  expect(durations).toEqual([10000, 10000, 12000, 18000]);
 });
 
 test('shows results once they are released', async ({ page, setMock }) => {

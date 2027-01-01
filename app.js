@@ -1484,15 +1484,21 @@ async function refreshEvent(event, queries, roundsRequest, previous) {
   };
 }
 
+// The Changed marks stay 10 seconds for up to 4 people, then 2 seconds more for each one past that.
+function changedIndicatorDuration(count) {
+  return 10000 + Math.max(0, count - 4) * 2000;
+}
+
 function scheduleChangedIndicatorReset() {
   clearTimeout(changedIndicatorTimer);
-  if (!(state?.results || []).some((result) => result.changed)) return;
+  const count = (state?.results || []).filter((result) => result.changed).length;
+  if (!count) return;
   changedIndicatorTimer = setTimeout(() => {
     if (!state?.results) return;
     state.results = state.results.map((result) => ({ ...result, changed: false }));
     saveState();
     renderAll();
-  }, 10000);
+  }, changedIndicatorDuration(count));
 }
 
 function escapeHtml(value) {
