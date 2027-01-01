@@ -359,8 +359,10 @@ html, body { overscroll-behavior-y: contain; }
 .dialog h2 { font-size: 1.4rem; }
 .dialog-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .dialog-actions { display: grid; gap: 10px; }
-/* Dialogs with a text field sit at the top, so the phone keyboard does not cover them. */
-#add-dialog, #favourite-dialog { margin-top: max(16px, env(safe-area-inset-top)); }
+/* Dialogs with a text field sit at the top, so the phone keyboard does not cover them. The
+   browser's own max height assumes equal margins, so with the larger top margin it would run off
+   the bottom of the screen: keep it within the screen instead. */
+#add-dialog, #favourite-dialog, #bulk-dialog { --dialog-max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))); margin-top: max(16px, env(safe-area-inset-top)); max-height: var(--dialog-max-height); }
 /* Status line and its button share a row when the text is short. */
 .roster-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .roster-status .dialog-copy { flex: 1 1 12em; margin: 0; }
@@ -416,11 +418,15 @@ html, body { overscroll-behavior-y: contain; }
 .favourites-banner { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; background: rgba(22,131,92,.08); border: 1px solid rgba(22,131,92,.35); border-radius: 12px; }
 .favourites-banner[hidden] { display: none; }
 .favourites-banner-copy { flex: 1; margin: 0; font-size: .88rem; font-weight: 600; line-height: 1.35; }
-#bulk-dialog { margin-top: max(16px, env(safe-area-inset-top)); }
 #bulk-dialog .dialog-copy { margin: 0; }
+/* The list takes whatever height is left, so the buttons stay on screen and only the list scrolls
+   (44px is the dialog's padding). */
+#bulk-form { display: flex; flex-direction: column; max-height: calc(var(--dialog-max-height) - 44px); }
+#bulk-form > * { flex: none; }
+#bulk-form > .bulk-list { flex: 0 1 auto; min-height: 120px; }
 /* A column whose children never shrink: as grid items, .bulk-items (overflow hidden, so with no
    minimum height) was squeezed into the max height and cut off its rows instead of scrolling. */
-.bulk-list { display: flex; flex-direction: column; gap: 10px; max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+.bulk-list { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; overscroll-behavior: contain; }
 .bulk-list > * { flex: none; }
 .bulk-items { display: grid; gap: 0; background: var(--surface); border-radius: 12px; overflow: hidden; }
 .bulk-item { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid transparent; font-size: 1rem; font-weight: 500; cursor: pointer; }

@@ -343,6 +343,21 @@ test('adds yourself from your SwingPoints profile and keeps your card at the top
   });
   expect(sizes.items).toBe(sizes.rows);
   expect(sizes.content).toBeGreaterThan(sizes.list);
+  // On a short screen the sheet, lower down to clear the notch, still ends above the bottom edge,
+  // with its buttons in view.
+  await page.setViewportSize({ width: 390, height: 600 });
+  const fit = await page.evaluate(() => {
+    const items = document.querySelector('#bulk-list .bulk-items');
+    const rows = [...items.children];
+    for (let copy = 0; copy < 5; copy += 1) rows.forEach((row) => items.append(row.cloneNode(true)));
+    const dialog = document.querySelector('#bulk-dialog').getBoundingClientRect();
+    const submit = document.querySelector('#bulk-submit').getBoundingClientRect();
+    items.replaceChildren(...rows);
+    return { dialogBottom: dialog.bottom, submitBottom: submit.bottom, height: innerHeight };
+  });
+  expect(fit.dialogBottom).toBeLessThanOrEqual(fit.height);
+  expect(fit.submitBottom).toBeLessThanOrEqual(fit.dialogBottom);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Add 3 people' }).click();
 
   // A–Z, except that you come first.
