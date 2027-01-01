@@ -23,6 +23,17 @@ const DATA_USAGE_HEADER_BYTES = 600;
 
 const dataUsageListeners = new Set();
 let dataUsageSeen = null;
+// Who is counting requests right now (see trackRequests).
+const requestTrackers = new Set();
+
+// Counts the requests started from now until the returned function is called, and how many of
+// them have been answered (or failed): `onChange({ started, done })` runs after each change.
+// The watch list's refresh uses it for its progress bar.
+function trackRequests(onChange) {
+  const tracker = { started: 0, done: 0, onChange };
+  requestTrackers.add(tracker);
+  return () => requestTrackers.delete(tracker);
+}
 
 // The day on this device's clock, so the count starts again at the local midnight.
 function dataUsageDay(date = new Date()) {
@@ -134,6 +145,16 @@ if (typeof window.fetch === 'function') {
   const fetchUncounted = window.fetch;
   window.fetch = function fetch(input, init) {
     const answer = fetchUncounted.call(window, input, init);
+    const trackers = [...requestTrackers];
+    trackers.forEach((tracker) => {
+      tracker.started += 1;
+      tracker.onChange(tracker);
+    });
+    const settle = () => trackers.forEach((tracker) => {
+      tracker.done += 1;
+      if (requestTrackers.has(tracker)) tracker.onChange(tracker);
+    });
+    answer.then(settle, settle);
     const sent = DATA_USAGE_HEADER_BYTES + dataUsageRequestBytes(init);
     answer.then(
       (response) => dataUsageResponseBytes(response)

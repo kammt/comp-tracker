@@ -81,6 +81,7 @@ const elements = {
   roundsNote: document.querySelector('#rounds-note'),
   roundsContent: document.querySelector('#rounds-content'),
   pullIndicator: document.querySelector('#pull-indicator'),
+  refreshProgress: document.querySelector('#refresh-progress'),
   listToolbar: document.querySelector('#list-toolbar'),
   sortSelect: document.querySelector('#sort-select'),
   sortLabel: document.querySelector('#sort-label'),
@@ -1293,9 +1294,43 @@ function updatedText() {
   return state?.fetchedAt ? `Updated ${formatTime(state.fetchedAt, true)} · ${changeSummaryText(state.changedCount || 0)}` : '';
 }
 
-function setRefreshing(isRefreshing) {
+let stopRefreshProgress = null;
+
+// `expected`: how many requests the refresh makes at least, as a floor for the progress bar's total.
+function setRefreshing(isRefreshing, expected = 0) {
   elements.refresh.disabled = isRefreshing;
   elements.refresh.classList.toggle('is-loading', isRefreshing);
+  setRefreshProgress(isRefreshing, expected);
+}
+
+// The bar along the top of the header: the refresh's requests answered out of those made so far.
+// Answers lead to more requests (the round list to everyone's lookups, those to round results),
+// so the total is at least `expected`, or the round list alone would fill it; and as the share
+// can still drop, the bar never goes back.
+function setRefreshProgress(isRefreshing, expected = 0) {
+  const bar = elements.refreshProgress;
+  stopRefreshProgress?.();
+  stopRefreshProgress = null;
+  if (!isRefreshing) {
+    if (bar.classList.contains('is-active')) {
+      bar.style.setProperty('--progress', 1);
+      bar.classList.remove('is-active');
+    }
+    return;
+  }
+  let shown = 0;
+  // Starts from empty at once, not by shrinking back from the last refresh's full bar.
+  bar.style.transition = 'none';
+  bar.style.setProperty('--progress', 0);
+  bar.getBoundingClientRect();
+  bar.style.transition = '';
+  bar.classList.add('is-active');
+  stopRefreshProgress = trackRequests(({ started, done }) => {
+    const total = Math.max(started, expected);
+    shown = Math.max(shown, total ? done / total : 0);
+    // Not full until the refresh says it is done: more requests may follow.
+    bar.style.setProperty('--progress', Math.min(shown, 0.95));
+  });
 }
 
 // Only one refresh runs at a time; a request made meanwhile (e.g. adding a person)
@@ -1322,9 +1357,10 @@ async function runRefresh() {
     setStatus('Add a person to start tracking their results.');
     return;
   }
-  setRefreshing(true);
   // Only events with someone watched are asked for anything.
   const events = current.events.filter((event) => current.watchList.some((key) => keyEvent(key) === event.eventId));
+  // Each event's round list, and everyone with a bib looked up.
+  setRefreshing(true, events.length + current.watchList.filter((key) => !queryName(key)).length);
   const keysOf = (event, list) => list.filter((key) => keyEvent(key) === event.eventId);
   // Without the round list people still load, just without the rounds they are out of.
   const roundsRequests = new Map(events.map((event) => [event.eventId, fetchEventRounds(event.eventId).catch(() => null)]));

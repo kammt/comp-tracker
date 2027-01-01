@@ -173,6 +173,44 @@ test('marks people whose info changed since the last refresh', async ({ page, se
   await expect(card(page, 'Grace Hopper')).not.toHaveClass(/is-changed/);
 });
 
+test('shows a refresh\'s progress along the top of the header, moving nothing', async ({ page }) => {
+  await openEvent(page);
+  await addByBib(page, '1');
+  await addByBib(page, '3');
+  await expect(card(page, 'Alan')).toBeVisible();
+  await expect(page.locator('#refresh-button')).toBeEnabled();
+  await forgetRecentPages(page);
+  const bar = page.locator('#refresh-progress');
+  const header = page.locator('#dashboard-view .navbar');
+  const progress = () => bar.evaluate((element) => Number(element.style.getPropertyValue('--progress')));
+  const headerBox = await header.boundingBox();
+  const cardBox = await card(page, 'Ada').boundingBox();
+
+  // The first request is answered; the rest wait until let go.
+  const held = [];
+  let passed = 0;
+  let letGo = false;
+  await page.route((url) => scoringDanceRequest({ url: () => url.toString() }) !== null, (route) => {
+    if (letGo || passed++ === 0) return route.continue();
+    held.push(route);
+  });
+  await page.locator('#refresh-button').click();
+  await expect(bar).toHaveClass(/is-active/);
+  await expect.poll(progress).toBeGreaterThan(0);
+  expect(await progress()).toBeLessThan(1);
+  const barBox = await bar.boundingBox();
+  expect(barBox.y).toBe(headerBox.y);
+  expect(barBox.height).toBe(3);
+  expect(await header.boundingBox()).toEqual(headerBox);
+  expect(await card(page, 'Ada').boundingBox()).toEqual(cardBox);
+
+  letGo = true;
+  await Promise.all(held.map((route) => route.continue()));
+  await expect(page.locator('#refresh-button')).toBeEnabled();
+  await expect(bar).not.toHaveClass(/is-active/);
+  expect(await progress()).toBe(1);
+});
+
 test('keeps the Changed marks longer when more people changed', async ({ page }) => {
   await page.goto('/');
   const durations = await page.evaluate(() => [1, 4, 5, 8].map(changedIndicatorDuration));
