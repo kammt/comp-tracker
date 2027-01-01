@@ -1564,6 +1564,31 @@ test('shows Settings among the Home tabs and during an event', async ({ page }) 
   await expect(page.locator('#settings-view')).toBeHidden();
 });
 
+test.describe('data usage', () => {
+  test.use({ timezoneId: 'Europe/Vienna' });
+
+  test('shows the data used today in Settings, from zero again after midnight', async ({ page }) => {
+    await page.clock.install({ time: new Date('2027-01-01T23:50:00+01:00') });
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('comptracker-data-usage')) localStorage.setItem('comptracker-data-usage', JSON.stringify({ day: '2027-01-01', bytes: 5e6 }));
+    });
+    await page.goto('/#settings');
+    const value = page.locator('#data-usage-value');
+    await expect(page.locator('#settings-view .settings-value', { has: value })).toContainText('Today');
+    await expect(value).toHaveText(/^5(\.\d)? MB$/);
+
+    // Loading Home's events is counted.
+    await page.getByRole('tab', { name: 'Home' }).click();
+    await expect(page.locator('#live-events-list .live-event')).toHaveCount(2);
+    await expect.poll(() => page.evaluate(() => dataUsedToday())).toBeGreaterThan(5e6);
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(value).toHaveText(/^5(\.\d)? MB$/);
+
+    await page.clock.fastForward('20:00');
+    await expect(value).toHaveText(/^\d+ KB$/);
+  });
+});
+
 test('switches to the API with a key, which RapidAPI gets from then on', async ({ page, mockUrl, setMock }) => {
   await setMock({ rapidApiKey: API_KEY });
   await useWebsite(page, mockUrl);

@@ -18,6 +18,7 @@ Instead of searching for each person on the event wall one by one, you build a w
 - **Change highlighting:** people whose results changed are marked after a refresh.
 - **Refresh on demand:** results only update when you ask, so the app never polls scoring.dance in the background.
 - **Website or API:** by default CompTracker reads scoring.dance's public website, which is free and needs no key, but its name search only finds people once their start lists are out, it shows no round start times, and it uses about 5–10 times the data of the API (web pages are much bigger than the API's answers; around 2 MB on a day of following a few people, against 0.25 MB). With your own key for the [scoring.dance API](https://rapidapi.com/goo1/api/scoring-dance) on RapidAPI (there's a free plan), you get both.
+- **Data used today:** Settings shows an estimate of the data the app has used since midnight. It starts again from zero every midnight.
 - **Works like an app:** add it to your home screen. The last fetched results stay visible offline.
 - **Private by design:** everything is stored in your browser, with no account and no server. Your SwingPoints login is encrypted on your device and sent only to SwingPoints, a WSDC number you add is sent only to the WSDC registry (and, if that fails, to the scoring.dance API you use), and your API key is sent only to the API.
 

@@ -136,6 +136,7 @@ const elements = {
   apiKeyToggle: document.querySelector('#api-key-toggle'),
   rateLimitRow: document.querySelector('#rate-limit-row'),
   rateLimitValue: document.querySelector('#rate-limit-value'),
+  dataUsageValue: document.querySelector('#data-usage-value'),
   testConnection: document.querySelector('#test-connection-button'),
   testConnectionLabel: document.querySelector('#test-connection-label'),
   testConnectionResult: document.querySelector('#test-connection-result'),
@@ -3818,6 +3819,30 @@ function renderSettings() {
   elements.rateLimitRow.hidden = rateLimit?.remaining === null || rateLimit?.remaining === undefined;
   elements.rateLimitValue.textContent = elements.rateLimitRow.hidden ? ''
     : rateLimit.limit === null ? count(rateLimit.remaining) : `${count(rateLimit.remaining)} of ${count(rateLimit.limit)}`;
+  renderDataUsage();
+}
+
+// ---- Settings: data used today (counted by data-usage.js) ----
+
+let dataUsageMidnightTimer = null;
+
+// In decimal units, as phone plans count them: "0 KB", "850 KB", "1.4 MB", "12 MB".
+function formatDataUsage(bytes) {
+  const kilobytes = Math.ceil(bytes / 1000);
+  if (kilobytes < 1000) return `${kilobytes.toLocaleString()} KB`;
+  const megabytes = bytes / 1e6;
+  return `${megabytes.toLocaleString(undefined, { maximumFractionDigits: megabytes < 10 ? 1 : 0 })} MB`;
+}
+
+// Kept up to date whether or not Settings is showing, as each request is counted, and at
+// midnight, when the count starts again from zero.
+function renderDataUsage(bytes = dataUsedToday()) {
+  elements.dataUsageValue.textContent = formatDataUsage(bytes);
+  clearTimeout(dataUsageMidnightTimer);
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  // A second past, so the day has surely turned by the clock data-usage.js reads.
+  dataUsageMidnightTimer = setTimeout(() => renderDataUsage(), midnight - Date.now() + 1000);
 }
 
 // Anything a browser can fetch from starts with http(s); the rest is left to the connection test.
@@ -3934,6 +3959,12 @@ elements.apiKeyToggle.addEventListener('click', () => {
   elements.apiKeyToggle.setAttribute('aria-label', show ? 'Hide key' : 'Show key');
 });
 elements.testConnection.addEventListener('click', runConnectionTest);
+onDataUsage(renderDataUsage);
+// A phone asleep past midnight may not run the midnight timer on time.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') renderDataUsage();
+});
+renderDataUsage();
 
 // ---- Toasts: a short note floating above the tab bar, with an optional action ----
 

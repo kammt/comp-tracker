@@ -1,5 +1,5 @@
-const CACHE = 'comptracker-v64';
-const ASSETS = ['./', './index.html', './styles.css', './data-source.js', './html-source.js', './app.js', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-512.png'];
+const CACHE = 'comptracker-v65';
+const ASSETS = ['./', './index.html', './styles.css', './data-usage.js', './data-source.js', './html-source.js', './app.js', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   // `reload` skips the browser's HTTP cache so the offline copy is the version just deployed.

@@ -216,6 +216,12 @@
           </div>
           <p id="test-connection-result" class="list-section-note settings-result" role="status" hidden></p>
 
+          <h2 id="data-usage-title" class="list-section-title">Data usage</h2>
+          <div class="settings-group" role="group" aria-labelledby="data-usage-title">
+            <div class="settings-row settings-value"><span>Today</span><span id="data-usage-value"></span></div>
+          </div>
+          <p class="list-section-note">What this app has sent and received since midnight, estimated. It starts again from zero at midnight.</p>
+
           <details id="settings-advanced" class="settings-advanced">
             <summary class="list-section-title">Advanced</summary>
             <div id="proxy-settings">
@@ -331,7 +337,9 @@
         <div class="dialog-actions"><button class="button button-secondary" value="cancel">Keep it</button><button id="confirm-reset" class="button button-danger" value="confirm">Reset everything</button></div>
       </form>
     </dialog>
-    <!-- Classic scripts, run in this order: app.js uses the data sources the first two define. -->
+    <!-- Classic scripts, run in this order: data-usage.js counts every request from the start,
+         and app.js uses the data sources the next two define. -->
+    <script src="data-usage.js" defer></script>
     <script src="data-source.js" defer></script>
     <script src="html-source.js" defer></script>
     <script src="app.js" defer></script>
