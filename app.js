@@ -3687,16 +3687,21 @@ function renderBulkDialog() {
   const foundDancers = new Set(found.map((match) => match.dancer));
   const missing = dancers.filter((dancer) => !foundDancers.has(dancer)).map((dancer) => ({ dancer }));
   const seen = new Set();
-  const rows = [...mine, ...found].flatMap(({ dancer, people, me }) => people.filter((person) => !seen.has(rosterQuery(person)) && seen.add(rosterQuery(person))).map((person) => {
+  // People not on the watch list yet come first, the ones already on it after them (you still lead
+  // your group).
+  const entries = [...mine, ...found].flatMap(({ dancer, people, me }) => people
+    .filter((person) => !seen.has(rosterQuery(person)) && seen.add(rosterQuery(person)))
+    .map((person) => ({ dancer, people, me, person, onList: isWatched(rosterQuery(person), person.name) })));
+  entries.sort((a, b) => a.onList - b.onList);
+  const rows = entries.map(({ dancer, people, me, person, onList }) => {
     const query = rosterQuery(person);
-    const onList = isWatched(query, person.name);
     const ambiguous = people.length > 1;
     let hint = '';
     if (ambiguous) hint = me ? 'Several competitors match your name' : `Several competitors match ${dancer.name}`;
     else if (nameKey(person.name) !== nameKey(dancer.name)) hint = `${favourites.mode === 'local' ? 'In your favourites' : 'On SwingPoints'}: ${dancer.name}`;
     const name = me ? `<span class="bulk-me">${escapeHtml(person.name)}<span class="you-label">You</span></span>` : escapeHtml(person.name);
     return `<label class="bulk-item${onList ? ' is-tracked' : ''}"><input type="checkbox" name="query" value="${escapeHtml(query)}"${onList || !ambiguous ? ' checked' : ''}${onList ? ' disabled' : ''} /><span class="bulk-name">${name}${eventTag(person.eventId, 'suggestion-event')}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>${onList ? '<span class="suggestion-tag">On list</span>' : ''}<span class="suggestion-bib">${person.bib ? `#${escapeHtml(person.bib)}` : 'No bib'}</span></label>`;
-  }));
+  });
   const total = dancers.length;
   const many = state.events.length > 1;
   const where = many ? eventsNameText() : eventTitleOf(state.events[0]);

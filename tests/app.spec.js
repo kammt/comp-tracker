@@ -1368,6 +1368,26 @@ test('offers a favourite at each event they compete at', async ({ page }) => {
   await expect(card(page, 'Alan Turing').locator('.participant-event')).toHaveText(['Mock Swing Open 2026', 'Mock Winter Swing 2026']);
 });
 
+test('lists favourites not on the watch list yet before the ones already on it', async ({ page }) => {
+  await page.goto('/#favourites');
+  await page.getByRole('button', { name: /^SwingPoints/ }).click();
+  await page.locator('#swingpoints-email').fill('dancer@example.com');
+  await page.locator('#swingpoints-password').fill('correct horse');
+  await page.getByRole('button', { name: 'Sign in and sync' }).click();
+  await expect(page.locator('#favourites-status')).toHaveText('Synced 3 favourites from SwingPoints.');
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await page.locator('#live-events-list').getByRole('button', { name: /Mock Swing Open 2026/ }).click();
+  await addByBib(page, '3');
+  await expect(card(page, 'Alan Turing')).toBeVisible();
+
+  await page.locator('#add-person-button').click();
+  await page.getByRole('tab', { name: 'By name' }).click();
+  await page.getByRole('button', { name: 'Load competitor list' }).click();
+  await page.locator('#favourites-banner-button').click();
+  await expect(page.locator('#bulk-list .bulk-name')).toHaveText([/Émilie du Châtelet/, /Alan Turing/]);
+  await expect(page.locator('#bulk-list .bulk-item').last()).toContainText('On list');
+});
+
 test('resets everything from the events dialog', async ({ page }) => {
   await openEvent(page);
   await addWinterEvent(page);
