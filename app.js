@@ -1603,19 +1603,26 @@ function renderResults() {
     elements.results.innerHTML = '<div class="empty-state">No one on your watch list yet. Tap + to add a person.</div>';
     return;
   }
-  const showChangeTime = sortOrder() === 'changed';
+  const groupByChange = sortOrder() === 'changed';
   const mine = myQueries();
+  let lastGroup;
   // Each person is a grouped list: a header row, then one row per competition. Expanded,
   // every competition also lists its rounds as indented rows that open the round.
   elements.results.innerHTML = sortedResults(results).map((participant, index) => {
     const collapsed = isCollapsed(participant.query);
     const bodyId = `person-body-${index}`;
-    const changedTime = showChangeTime && participant.changedAt ? ` · ${escapeHtml(formatTime(participant.changedAt, true))}` : '';
-    return `
+    // Sorted by change, a small line with the time of the refresh that changed them (one
+    // refresh, one time) parts each group of cards from the one before. The first has none.
+    const group = participant.changedAt || '';
+    const separator = groupByChange && index > 0 && group !== lastGroup
+      ? `<div class="change-separator" role="separator"><span>${group ? `Changed ${escapeHtml(formatTime(group, true))}` : 'No changes'}</span></div>`
+      : '';
+    lastGroup = group;
+    return `${separator}
     <article class="participant swipe-row${participant.changed ? ' is-changed' : ''}${collapsed ? ' is-collapsed' : ''}${mine.has(participant.query) ? ' is-me' : ''}" data-person="${escapeHtml(participant.query)}">
       <button class="swipe-delete" type="button" data-swipe-delete="${escapeHtml(participant.query)}" tabindex="-1" aria-hidden="true">${TRASH_ICON}</button>
       <div class="swipe-track">
-      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button>${eventTag(keyEvent(participant.query), 'participant-event')}</h2>${mine.has(participant.query) ? '<span class="you-label">You</span>' : ''}${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}${changedTime}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
+      <header class="participant-header"><h2 class="participant-name"><button class="participant-toggle" type="button" aria-expanded="${!collapsed}" aria-controls="${bodyId}">${escapeHtml(participant.name)}</button>${eventTag(keyEvent(participant.query), 'participant-event')}</h2>${mine.has(participant.query) ? '<span class="you-label">You</span>' : ''}${participant.changed ? '<strong class="change-label">Changed</strong>' : ''}<span class="bib">${escapeHtml(bibLabel(participant.query))}</span><button class="remove-button" type="button" data-remove-query="${escapeHtml(participant.query)}" aria-label="Remove ${escapeHtml(participant.name)}" title="Remove person"${collapsed ? ' tabindex="-1"' : ''}>${TRASH_ICON}</button><span class="participant-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></header>
       <div id="${bodyId}" class="participant-body panel">${renderParticipantBody(participant, collapsed)}</div>
       </div>
     </article>`;

@@ -192,6 +192,11 @@
             </label>
           </div>
 
+          <div class="settings-group settings-test">
+            <button id="test-connection-button" class="settings-row settings-action" type="button"><span id="test-connection-label">Test connection</span></button>
+          </div>
+          <p id="test-connection-result" class="list-section-note settings-result" role="status" hidden></p>
+
           <div id="api-settings" hidden>
             <h2 class="list-section-title"><label for="api-key">API key</label></h2>
             <div class="settings-group">
@@ -212,11 +217,6 @@
             </div>
             <p id="full-roster-note" class="list-section-note">The API's search gives at most 100 people, so an event with more lists only the first 100 who registered. This also searches once per letter to find the rest: 26 more requests per event with over 100 people, each time the list loads.</p>
           </div>
-
-          <div class="settings-group settings-test">
-            <button id="test-connection-button" class="settings-row settings-action" type="button"><span id="test-connection-label">Test connection</span></button>
-          </div>
-          <p id="test-connection-result" class="list-section-note settings-result" role="status" hidden></p>
 
           <h2 id="data-usage-title" class="list-section-title">Data usage</h2>
           <div class="settings-group" role="group" aria-labelledby="data-usage-title">

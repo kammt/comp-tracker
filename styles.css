@@ -117,6 +117,10 @@ input:focus, textarea:focus { border-color: var(--mint-strong); box-shadow: 0 0 
 .results { display: grid; gap: 20px; }
 /* Grid items would otherwise grow to fit their longest one-line text. */
 .results > * { min-width: 0; }
+/* Sorted by change: a small line with the refresh time above each group of cards. */
+.change-separator { display: flex; align-items: center; gap: 8px; margin: 0 4px -12px; color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .02em; line-height: 1; white-space: nowrap; }
+.change-separator::before, .change-separator::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.change-separator::before { flex: 0 0 12px; }
 .panel { background: var(--group); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
 .group-title { margin: 0 4px 6px; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: .74rem; font-weight: 700; letter-spacing: .07em; line-height: 1.3; text-transform: uppercase; }
 .of-heats { font-weight: 500; }
@@ -628,7 +632,7 @@ html { touch-action: manipulation; }
 .settings-action:disabled { color: var(--muted); cursor: wait; }
 .settings-action.is-loading { gap: 9px; }
 .settings-action.is-loading::before { flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; content: ''; animation: spin .8s linear infinite; }
-.settings-test { margin-top: 24px; }
+.settings-test { margin-top: 12px; }
 .settings .list-section-note a { color: var(--mint-strong); font-weight: 600; }
 .settings .list-section-note.is-error, .settings-result[data-kind="error"] { color: var(--danger-ink); }
 .settings-result[data-kind="ok"] { color: var(--in-ink); font-weight: 600; }

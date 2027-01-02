@@ -171,6 +171,15 @@ test('marks people whose info changed since the last refresh', async ({ page, se
   await expect(card(page, 'Ada Lovelace').locator('.change-label')).toHaveText('Changed');
   await expect(card(page, 'Ada Lovelace').locator('.comp-progress')).toHaveText('prelimHeat 3');
   await expect(card(page, 'Grace Hopper')).not.toHaveClass(/is-changed/);
+
+  // Sorted by change, small lines with the refresh's time part the groups of cards (none
+  // above the first), and the cards themselves show no time.
+  await page.locator('#sort-select').selectOption('changed');
+  const items = page.locator('#results > .change-separator, #results .participant-toggle');
+  await expect(items).toHaveText(['Ada Lovelace', 'No changes', 'Grace Hopper']);
+  await expect(card(page, 'Ada Lovelace').locator('.bib')).toHaveText('Bib 1');
+  await page.locator('#sort-select').selectOption('added');
+  await expect(page.locator('#results > .change-separator')).toHaveCount(0);
 });
 
 test('shows a refresh\'s progress along the top of the header, moving nothing', async ({ page }) => {
