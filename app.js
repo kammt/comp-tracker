@@ -1687,8 +1687,15 @@ function competitionMeta(competition) {
 function renderCompetition(competition, participant, collapsed) {
   // An alternate for the next round is still in the running, so that round is the one shown.
   const latest = competition.rounds.filter((round) => round.status === 'in' || round.status === 'alt').at(-1);
+  // A later round that lists its dancers without them is the latest news: they are out of it.
+  // Once their round has its results, its "No CB" (shown with that round's name) says so instead,
+  // with their score, so it isn't taken for a result of the round they are out of.
+  const noCallback = latest?.status === 'in' && hasResult(latest.result) && latest.result.kind !== 'final' && callbackOutcome(latest.result).kind === 'no-callback';
+  const outOf = latest && !noCallback && competition.rounds.slice(competition.rounds.indexOf(latest) + 1).find((round) => round.status === 'out');
   let progress = '<span class="comp-progress is-out">Not in a round</span>';
-  if (latest) {
+  if (outOf) {
+    progress = `<span class="comp-progress"><span class="comp-round">${escapeHtml(outOf.name)}</span><span class="round-result out">Out</span></span>`;
+  } else if (latest) {
     // Once the round before is out, its callback says the same, with their score.
     const before = competition.rounds[competition.rounds.indexOf(latest) - 1];
     const detail = latest.status === 'alt'

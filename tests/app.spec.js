@@ -938,7 +938,10 @@ test('tells an alternate from someone out before the results are out', async ({ 
   await addByBib(page, '9');
   await expect(competition(card(page, 'Rózsa Péter'), 'Strictly Novice').locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
   await addByBib(page, '6');
-  await expect(competition(card(page, 'Mary Somerville'), 'Strictly Novice').locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  const mary = competition(card(page, 'Mary Somerville'), 'Strictly Novice');
+  await expect(mary.locator('.round-row-detail')).toHaveText(['Heat 2', 'Out']);
+  // Her card shows the latest news: out of the final, not her prelim heat.
+  await expect(mary.locator('.comp-progress')).toHaveText('finalOut');
 
   // The final's heat list has its alternates below the heats, Alan's marked.
   await alan.locator('.round-row', { hasText: 'final' }).click();
@@ -953,6 +956,9 @@ test('tells an alternate from someone out before the results are out', async ({ 
   await refresh(page);
   await expect(alan.locator('.round-row-detail')).toHaveText(['Heat 1', 'Alternate 1']);
   await expect(alan.locator('.comp-progress')).toHaveText('finalAlt 1 · Σ1');
+  // Mary's prelim "No CB" says she is out of the final, with her score, under the prelim's name.
+  await expect(mary.locator('.comp-progress .comp-round')).toHaveText('prelim');
+  await expect(mary.locator('.comp-progress .round-result')).toHaveClass(/no-callback/);
 });
 
 test('keeps who was an alternate when the list of alternates can\'t be read', async ({ page, setMock }) => {
