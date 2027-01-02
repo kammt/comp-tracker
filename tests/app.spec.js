@@ -176,10 +176,25 @@ test('marks people whose info changed since the last refresh', async ({ page, se
   // above the first), and the cards themselves show no time.
   await page.locator('#sort-select').selectOption('changed');
   const items = page.locator('#results > .change-separator, #results .participant-toggle');
-  await expect(items).toHaveText(['Ada Lovelace', 'No changes', 'Grace Hopper']);
+  // Grace never changed, so she sits where she was added, under the time she was added.
+  await expect(items).toHaveText(['Ada Lovelace', /^Added /, 'Grace Hopper']);
   await expect(card(page, 'Ada Lovelace').locator('.bib')).toHaveText('Bib 1');
   await page.locator('#sort-select').selectOption('added');
   await expect(page.locator('#results > .change-separator')).toHaveCount(0);
+});
+
+test('sorted by change, someone just added counts as changed when added', async ({ page }) => {
+  await openEvent(page);
+  await addByBib(page, '1');
+  await expect(card(page, 'Ada Lovelace')).toBeVisible();
+  await refresh(page);
+  await addByBib(page, '2');
+  await expect(card(page, 'Grace Hopper')).toBeVisible();
+  await page.locator('#sort-select').selectOption('changed');
+  // The newest addition comes first, not below everyone as if it never changed.
+  const items = page.locator('#results > .change-separator, #results .participant-toggle');
+  await expect(items).toHaveText(['Grace Hopper', /^Added /, 'Ada Lovelace']);
+  await expect(page.locator('#results .is-changed')).toHaveCount(0);
 });
 
 test('shows a refresh\'s progress along the top of the header, moving nothing', async ({ page }) => {

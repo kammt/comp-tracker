@@ -1432,12 +1432,15 @@ async function runRefresh() {
           const participant = attachResults(loadedByQuery.get(query) || item.value, resultPages, oldResult);
           const changed = Boolean(oldResult && !oldResult.neverLoaded && !sameParticipant(oldResult, participant));
           if (changed) changedCount += 1;
-          // When this person's info last changed, for the "Most recent changes" order.
-          return { ...participant, query: key, changed, changedAt: changed ? fetchedAt : oldResult?.changedAt || null };
+          // When this person's info last changed, for the "Most recent changes" order. Someone just
+          // added counts as changed when they were added, so they sort with the newest changes.
+          const firstLoad = !oldResult || oldResult.neverLoaded;
+          const addedAt = oldResult?.addedAt || (firstLoad ? fetchedAt : null);
+          return { ...participant, query: key, changed, addedAt, changedAt: changed ? fetchedAt : oldResult?.changedAt || (firstLoad ? addedAt : null) };
         }
         return oldResult
           ? { ...oldResult, query: key, changed: false, error: item.reason.message }
-          : { query: key, name: query, competitions: [], neverLoaded: true, changed: false, error: item.reason.message };
+          : { query: key, name: query, competitions: [], neverLoaded: true, changed: false, addedAt: fetchedAt, changedAt: fetchedAt, error: item.reason.message };
       });
     }).filter((result) => current.watchList.includes(result.query));
     current.results = results;
@@ -1606,16 +1609,19 @@ function renderResults() {
   const groupByChange = sortOrder() === 'changed';
   const mine = myQueries();
   let lastGroup;
+  // A group whose people were all just added then, rather than changed, says so.
+  const sorted = sortedResults(results);
+  const changedGroups = new Set(sorted.filter((participant) => participant.changedAt !== participant.addedAt).map((participant) => participant.changedAt || ''));
   // Each person is a grouped list: a header row, then one row per competition. Expanded,
   // every competition also lists its rounds as indented rows that open the round.
-  elements.results.innerHTML = sortedResults(results).map((participant, index) => {
+  elements.results.innerHTML = sorted.map((participant, index) => {
     const collapsed = isCollapsed(participant.query);
     const bodyId = `person-body-${index}`;
     // Sorted by change, a small line with the time of the refresh that changed them (one
     // refresh, one time) parts each group of cards from the one before. The first has none.
     const group = participant.changedAt || '';
     const separator = groupByChange && index > 0 && group !== lastGroup
-      ? `<div class="change-separator" role="separator"><span>${group ? `Changed ${escapeHtml(formatTime(group, true))}` : 'No changes'}</span></div>`
+      ? `<div class="change-separator" role="separator"><span>${group ? `${changedGroups.has(group) ? 'Changed' : 'Added'} ${escapeHtml(formatTime(group, true))}` : 'No changes'}</span></div>`
       : '';
     lastGroup = group;
     return `${separator}
